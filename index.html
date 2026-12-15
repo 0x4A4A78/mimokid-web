@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MimoKid โบรชัวร์</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#081633);--ink:light-dark(#0d1b3d,#eef2ff);--soft:light-dark(#4a5677,#b8c3e6);
+--band:light-dark(#f1f5ff,#0e2150);--line:light-dark(#dfe6f7,#1f356e);
+--blue:#1f5eea;--navy:#0a2a7a;--orange:#ff8a1f;--green:#2fae6a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Sarabun,"Noto Sans Thai",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Prompt,"Noto Sans Thai",sans-serif;line-height:1.15;margin:0}
+h2{font-size:clamp(26px,6.5vw,36px);margin-bottom:14px}
+h3{font-size:20px}
+p{margin:0 0 10px}
+a{color:inherit}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px}
+section{padding:44px 0}
+.alt{background:var(--band)}
+.hero{background:linear-gradient(160deg,#0b3bc4 0%,#0a2a7a 70%);color:#fff;padding:34px 0 0;overflow:hidden}
+.tag{display:inline-block;background:rgba(255,255,255,.14);border-radius:99px;padding:4px 12px;font-size:14px;margin-bottom:16px}
+.hero h1{font-size:clamp(46px,14vw,72px);letter-spacing:-.5px}
+.hero .lead{font-family:Prompt,sans-serif;font-weight:600;font-size:clamp(21px,5.6vw,28px);line-height:1.3;margin:10px 0 14px}
+.hero .lead b{color:var(--orange)}
+.hero .sub{color:#d6e0ff;max-width:34em}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 8px}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border-radius:14px;font-family:Prompt,sans-serif;font-weight:600;text-decoration:none;font-size:17px}
+.btn.o{background:var(--orange);color:#1b1100}
+.btn.g{background:rgba(255,255,255,.14);color:#fff}
+.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.team-art{display:flex;justify-content:center;align-items:flex-end;gap:2%;margin-top:18px}
+.team-art svg{width:31%;max-width:190px;height:auto}
+.team-art svg:nth-child(2){width:36%;max-width:220px}
+.pains{display:grid;gap:12px}
+.pain{display:grid;grid-template-columns:56px minmax(0,1fr);gap:14px;align-items:start;padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--bg)}
+.pain i{font-style:normal;width:56px;height:56px;border-radius:16px;display:grid;place-items:center;font-family:Prompt,sans-serif;font-weight:700;font-size:22px;color:#fff}
+.pain p{color:var(--soft);margin:4px 0 0}
+.robots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.rb{border-radius:20px;padding:16px 14px 18px;color:#fff;text-align:center}
+.rb svg{width:70%;max-width:130px;height:auto;display:block;margin:0 auto 6px}
+.rb h3{font-size:24px}
+.rb p{font-size:15px;margin:4px 0 0;opacity:.95}
+.rb.lock{background:repeating-linear-gradient(135deg,#8c97b3 0 12px,#7f8aa8 12px 24px)}
+.rules{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.rules li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:center;padding:12px 14px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}
+.rules li span{width:40px;height:40px;border-radius:50%;background:var(--orange);color:#1b1100;display:grid;place-items:center;font-family:Prompt,sans-serif;font-weight:700}
+.app{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:640px){.app{grid-template-columns:minmax(0,1fr) 260px;align-items:center}.robots{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.phone{justify-self:center;width:240px;border-radius:32px;background:#0d1b3d;padding:12px;box-shadow:0 10px 30px rgba(10,42,122,.25)}
+.screen{background:#fff;color:#0d1b3d;border-radius:22px;padding:16px 14px}
+.screen h4{margin:0 0 2px;font-family:Prompt,sans-serif;font-size:16px}
+.screen small{color:#6b7490;font-size:13px}
+.bar{margin-top:12px;font-size:14px}
+.bar div{height:10px;border-radius:6px;background:#e7ecf7;margin-top:4px;overflow:hidden}
+.bar div b{display:block;height:100%;border-radius:6px}
+.checks{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.checks li{padding-left:30px;position:relative}
+.checks li::before{content:"";position:absolute;left:4px;top:.45em;width:14px;height:8px;border-left:3px solid var(--green);border-bottom:3px solid var(--green);transform:rotate(-45deg)}
+.ages{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:14px 0 8px}
+.ages div{text-align:center;padding:12px 2px;border-radius:12px;background:var(--bg);border:1px solid var(--line);font-family:Prompt,sans-serif;font-weight:600;font-size:15px}
+.ages .on{background:var(--orange);border-color:var(--orange);color:#1b1100}
+.ages .next{border-style:dashed}
+.note{font-size:14px;color:var(--soft)}
+.steps{display:grid;gap:0;position:relative}
+.step{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;padding-bottom:18px;position:relative}
+.step::before{content:"";position:absolute;left:21px;top:44px;bottom:0;width:2px;background:var(--line)}
+.step:last-child::before{display:none}
+.step span{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--blue);color:#fff;font-family:Prompt,sans-serif;font-weight:700}
+.step.now span{background:var(--orange);color:#1b1100}
+.step small{display:block;color:var(--soft);font-size:14px}
+.safe{display:grid;gap:12px}
+.safe div{padding:16px;border-radius:16px;background:var(--bg);border:1px solid var(--line)}
+.safe p{color:var(--soft);margin:4px 0 0}
+.cta{background:var(--navy);color:#fff;text-align:center}
+.cta p{color:#d6e0ff}
+.cta .btns{justify-content:center}
+footer{padding:26px 0 40px;font-size:15px;color:var(--soft);text-align:center}
+footer b{color:var(--ink)}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="tag">Visionaries Pitching 2026 · Future of Learning</span>
+    <h1>MimoKid</h1>
+    <p class="lead">สร้างรากฐานความคิดที่เปิดกว้าง<br><b>ตั้งแต่วัยเริ่มต้น</b></p>
+    <p class="sub">ทีมหุ่นยนต์พี่เลี้ยงสำหรับเด็ก 4–6 ขวบ หุ่นแต่ละตัวสอนหนึ่งทักษะผ่านการเล่น และมีแอปที่ช่วยให้พ่อแม่เห็นว่าลูกได้อะไรจากการเล่น</p>
+    <div class="btns">
+      <a class="btn o" href="https://claude.ai/artifact/XgLm68Y5s1FTQ5QfjinRns">ลองเล่นเดโม</a>
+      <a class="btn g" href="#team">รู้จักทีมหุ่นยนต์</a>
+    </div>
+    <div class="team-art" id="heroArt"></div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <h2>เด็กเรียนรู้ผ่านการเล่น แต่พ่อแม่มองไม่เห็นว่าลูกได้อะไร</h2>
+    <div class="pains">
+      <div class="pain"><i style="background:var(--blue)">1</i><div><h3>ของเล่น</h3><p>สนุกแค่ตอนเล่น พ่อแม่ไม่รู้ว่าลูกได้อะไร และห่วงว่าเสียเวลาเปล่า</p></div></div>
+      <div class="pain"><i style="background:var(--orange)">2</i><div><h3>แอปการเรียน</h3><p>เน้นตอบให้ถูก เด็กอาจเครียดหรือติดจอ</p></div></div>
+      <div class="pain"><i style="background:var(--green)">3</i><div><h3>ผู้ปกครอง</h3><p>อยากช่วยลูก แต่ไม่รู้จะเริ่มตรงไหน</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="team">
+  <div class="wrap">
+    <h2>ทีมหุ่นยนต์พี่เลี้ยง ตัวละหนึ่งทักษะ</h2>
+    <p>หุ่นแต่ละตัวมีเกมของตัวเอง และทำงานร่วมกับแอปของผู้ปกครอง ซื้อทีละตัว ทีละทักษะได้</p>
+    <div class="robots" id="robots"></div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>เด็กควรเรียนรู้จากการเล่น ไม่ใช่จากความกลัวว่าจะผิด</h2>
+    <p>กฎ 5 ข้อที่เราใช้ออกแบบทุกเกม</p>
+    <ol class="rules" id="rules"></ol>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap app">
+    <div>
+      <h2>แอปผู้ปกครอง</h2>
+      <p>เก็บข้อมูลจริงจากการเล่น แล้ววิเคราะห์ให้เห็นว่าลูกเป็นยังไง</p>
+      <ul class="checks">
+        <li>รู้ว่าลูกเล่นอะไรไปแล้ว</li>
+        <li>เห็นว่าพัฒนาแค่ไหนในแต่ละด้าน วัดตามเกณฑ์ที่ตั้งไว้ ไม่ให้ AI ตัดสินคะแนนเอง</li>
+        <li>แนะนำกิจกรรมต่อยอดที่บ้าน</li>
+        <li>สรุปเป็นรายงานรายสัปดาห์</li>
+      </ul>
+    </div>
+    <div class="phone" aria-label="ตัวอย่างหน้าจอแอปผู้ปกครอง">
+      <div class="screen">
+        <h4>รายงานรายสัปดาห์</h4>
+        <small>ข้อมูลตัวอย่าง</small>
+        <div class="bar">Think · กำลังพัฒนา<div><b style="width:55%;background:var(--blue)"></b></div></div>
+        <div class="bar">Grow · มั่นใจ<div><b style="width:80%;background:var(--orange)"></b></div></div>
+        <div class="bar">Talk · กำลังสำรวจ<div><b style="width:35%;background:var(--green)"></b></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>เกมโตไปพร้อมกับเด็ก</h2>
+    <p>เป้าหมายของเราคือให้ AI คุยกับเด็กด้วยคำถามปลายเปิด และปรับความยากตามเด็ก ติดก็ง่ายลง ง่ายไปก็ท้าทายขึ้น</p>
+    <p class="note">เดโมวันนี้เป็นต้นแบบ เกมทำงานตามกติกาที่ตั้งไว้ ส่วน AI คือขั้นต่อไปที่เรากำลังพัฒนา</p>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <h2>ทำไมต้อง 4–6 ขวบ</h2>
+    <p>ช่วง 3–5 ขวบเป็นช่วงที่ทักษะคุมตัวเอง ความจำ และการคิดยืดหยุ่นโตเร็วที่สุด เด็ก 4–5 ขวบเริ่มพูดเป็นประโยค เล่าเรื่อง และเล่นตามกติกาได้</p>
+    <div class="ages" aria-label="ช่วงอายุ">
+      <div>2–3</div><div>3–4</div><div class="on">4–5</div><div class="on">5–6</div><div class="next">7–8</div>
+    </div>
+    <p class="note">สีส้มคือกลุ่มเป้าหมายแรก เส้นประคือช่วงที่จะขยายต่อ · ที่มา: CDC Developmental Milestones, Harvard Center on the Developing Child</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>ปลอดภัยไว้ก่อน</h2>
+    <div class="safe">
+      <div><h3>ข้อมูลเด็ก</h3><p>ออกแบบตามหลัก PDPA ไม่เก็บเสียงหรือภาพ และพ่อแม่ต้องยินยอมก่อน</p></div>
+      <div><h3>เนื้อหาที่เหมาะกับเด็ก</h3><p>เนื้อหาทุกบทจะผ่านการตรวจจากนักจิตวิทยาพัฒนาการเด็กก่อนใช้จริง</p></div>
+      <div><h3>ไม่เบื่อง่าย</h3><p>เกมปรับให้โตไปพร้อมกับลูก และมีหุ่นยนต์ทักษะใหม่ให้สะสมต่อ</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <h2>จากแนวคิดสู่ของเล่นจริง</h2>
+    <div class="steps" id="steps"></div>
+  </div>
+</section>
+
+<section class="cta">
+  <div class="wrap">
+    <h2>ลองเล่นกับหุ่นยนต์ MimoKid</h2>
+    <p>เปิดเดโมบนมือถือได้เลย หรือแวะมาเล่นของจริงที่บูธของเรา</p>
+    <div class="btns"><a class="btn o" href="https://claude.ai/artifact/XgLm68Y5s1FTQ5QfjinRns">เปิดเดโม</a></div>
+    <p style="margin-top:14px">ชอบไอเดียนี้ ฝากโหวต Popular Vote ให้ MimoKid ด้วยนะ</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p><b>MimoKid Team</b><br>ชาคริต บุญช่วย · กิตติพงศ์ จันทะนะ · ภควัตร เอมละออ<br>ที่ปรึกษา: ผศ. ชนินทร เฉลิมสุข</p>
+    <p>ของเล่นเพื่อลูก ที่ให้พ่อแม่เห็นพัฒนาการ</p>
+  </div>
+</footer>
+
+<script>
+{
+const bot=(c,face)=>`<svg viewBox="0 0 120 130" role="img" aria-hidden="true">
+<line x1="60" y1="8" x2="60" y2="22" stroke="#cfd8ea" stroke-width="4"/><circle cx="60" cy="8" r="7" fill="${c}"/>
+<rect x="34" y="96" width="52" height="30" rx="14" fill="#f4f7fc" stroke="#dfe6f3" stroke-width="2"/>
+<circle cx="60" cy="111" r="6" fill="${c}"/>
+<rect x="10" y="48" width="14" height="28" rx="7" fill="${c}"/><rect x="96" y="48" width="14" height="28" rx="7" fill="${c}"/>
+<rect x="18" y="20" width="84" height="80" rx="34" fill="#ffffff" stroke="#dfe6f3" stroke-width="2"/>
+<rect x="29" y="38" width="62" height="44" rx="20" fill="#11182e"/>
+${face==='wink'
+ ?`<path d="M40 60 q6-7 12 0" stroke="#5ff0ff" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M68 59 h12" stroke="#5ff0ff" stroke-width="4" stroke-linecap="round"/>`
+ :`<path d="M40 61 q6-8 12 0" stroke="#5ff0ff" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M68 61 q6-8 12 0" stroke="#5ff0ff" stroke-width="4" fill="none" stroke-linecap="round"/>`}
+<path d="M52 70 q8 7 16 0" stroke="#5ff0ff" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`;
+const lock=`<svg viewBox="0 0 120 130" aria-hidden="true"><rect x="30" y="58" width="60" height="50" rx="10" fill="#ffffff" opacity=".9"/><path d="M42 58 v-12 a18 18 0 0 1 36 0 v12" stroke="#fff" stroke-width="9" fill="none" opacity=".9"/><circle cx="60" cy="82" r="6" fill="#7f8aa8"/></svg>`;
+document.getElementById('heroArt').innerHTML=bot('#ff8a1f','wink')+bot('#1f5eea')+bot('#2fae6a');
+const R=[['Think','#1f5eea','ฝึกคิดเป็นเหตุเป็นผล เช่น จัดหมวดหมู่ หาตัวที่ไม่เหมือนพวก'],
+ ['Grow','#ff8a1f','ผิดแล้วเรียนรู้ ลองวิธีใหม่ ไม่ท้อ เพราะเก่งขึ้นได้จากการฝึก'],
+ ['Talk','#2fae6a','ฝึกภาษา เริ่มที่ภาษาไทย และพร้อมขยายหลายภาษา']];
+document.getElementById('robots').innerHTML=R.map(([n,c,t])=>`<div class="rb" style="background:${c}">${bot(c)}<h3>${n}</h3><p>${t}</p></div>`).join('')
+ +`<div class="rb lock">${lock}<h3>เร็ว ๆ นี้</h3><p>Heart, Create และทักษะอื่น</p></div>`;
+const rules=['ไม่มีคำว่าผิด และไม่มีคะแนนที่เด็กเห็น','เด็กเป็นคนนำเกม หุ่นถามและตามเด็ก','เล่นรอบละไม่กี่นาที พอดีกับช่วงสมาธิเด็ก และหยุดได้ทุกเมื่อโดยไม่เสียความคืบหน้า','ความยากปรับตามเด็ก ไม่ยากจนท้อ ไม่ง่ายจนเบื่อ','คะแนนและการประเมินเป็นเรื่องของผู้ปกครองในแอป'];
+document.getElementById('rules').innerHTML=rules.map((r,i)=>`<li><span>${i+1}</span><div>${r}</div></li>`).join('');
+const S=[['ตอนนี้','รวบรวมแนวคิด ทำเดโม และเก็บข้อมูล',1],['ถัดไป','นักจิตวิทยาพัฒนาการเด็กทดสอบ รับรอง และเป็นที่ปรึกษา'],['จากนั้น','ทดลองใช้กับโรงเรียนอนุบาลและผู้ปกครอง 2–3 เดือนถึง 1 ปี'],['ต่อไป','ขายให้ผู้ปกครองก่อน แล้วขยายไปโรงเรียน']];
+document.getElementById('steps').innerHTML=S.map(([w,t,now],i)=>`<div class="step${now?' now':''}"><span>${i+1}</span><div><small>${w}</small>${t}</div></div>`).join('');
+}
+</script>
+</body>
+</html>
