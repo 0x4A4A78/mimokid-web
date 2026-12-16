@@ -3922,7 +3922,7 @@ async function liveStart(opt){
  ws.onclose=e=>{if(!L.ended){chatAdd('sys',L.ready?'สายหลุดไปแล้ว กด "คุยสดกับ MIMO" เพื่อโทรใหม่ได้นะ':'ต่อสายไม่สำเร็จ ลองใหม่อีกครั้งนะ');liveEnd()}};
  ws.onmessage=async e=>{let m;try{m=JSON.parse(typeof e.data==='string'?e.data:await e.data.text())}catch{return}
   if(m.setupComplete){L.ready=true;if(L.mic)await liveMic(L);ws.send(JSON.stringify({realtimeInput:{text:L.game?'เริ่มเล่นเลย':'สวัสดี MIMO'}}));liveSt(L.mic?'MIMO ฟังอยู่ พูดได้เลย':'แตะตัวเลือกหรือพิมพ์ตอบได้เลย');return}
-  if(m.toolCall){(m.toolCall.functionCalls||[]).forEach(fc=>{if(fc.name==='show_choices')liveChoices(L,(fc.args||{}).choices);try{ws.send(JSON.stringify({toolResponse:{functionResponses:[{id:fc.id,name:fc.name,response:{result:'shown'},scheduling:'SILENT'}]}}))}catch{}});return}
+  if(m.toolCall){(m.toolCall.functionCalls||[]).forEach(fc=>{if(fc.name==='show_choices')liveChoices(L,(fc.args||{}).choices);try{ws.send(JSON.stringify({toolResponse:{functionResponses:[{id:fc.id,name:fc.name,response:{result:'shown'}}]}}))}catch{}});return}
   if(m.goAway){chatAdd('sys','ใกล้หมดเวลาคุยสดแล้วนะ');return}
   const sc=m.serverContent;if(!sc)return;
   if(sc.interrupted){liveFlush(L);L.mimo=null}
