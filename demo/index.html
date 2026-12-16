@@ -3724,6 +3724,10 @@ function chatCss(){
 #chatBox[hidden],#chatFab[hidden]{display:none}
 .ch-top{display:flex;align-items:center;gap:10px;padding:14px 14px 12px 18px;border-bottom:1px solid #eee9fb}
 .ch-top b{font-size:16px}.ch-top small{display:block;color:#6e6a86;font-size:12px}.ch-top button{margin-left:auto;border:0;background:#f2effc;border-radius:50%;width:34px;height:34px;font-size:18px;cursor:pointer;color:#4a3f80}
+.ch-modes{display:flex;gap:6px;padding:10px 12px;overflow-x:auto;border-bottom:1px solid #eee9fb}
+.ch-modes button{flex:none;border:1.5px solid var(--c);background:#fff;color:#1d1b33;border-radius:999px;padding:6px 11px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.ch-modes button[aria-pressed="true"]{background:var(--c);color:#fff}
+.ch-modes small{font-weight:500;opacity:.85}
 .ch-log{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px;background:#faf9ff}
 .ch-m{max-width:84%;padding:9px 13px;border-radius:16px;line-height:1.5;font-size:15px;white-space:pre-wrap}
 .ch-m.mimo{align-self:flex-start;background:#fff;border:1px solid #e6e0fa;border-bottom-left-radius:5px}
@@ -3744,20 +3748,36 @@ function chatCss(){
 @media (max-width:600px){#chatBox{right:8px;left:8px;bottom:8px;width:auto;height:min(62vh,520px)}#chatFab{right:12px;bottom:12px}}
 @media (prefers-reduced-motion:reduce){.ch-mic.on{animation:none}}`;document.head.appendChild(s);
 }
+// one coach per robot: what it practises, how it says hello (a recorded line), and ideas to tap
+var CHAT_MODES={
+ logic:{n:'Think',s:'ฝึกคิดเชิงเหตุผล',c:'#4a9fe0',hi:'MIMO Think ชอบชวนคิดว่าทำไม มาหาว่าอะไรไม่เข้าพวกด้วยกันนะ',ideas:['เล่นหาอะไรไม่เข้าพวก','ทำไมฝนถึงตก?','ทายปริศนาให้หน่อย']},
+ grow:{n:'Grow',s:'ฝึกไม่ยอมแพ้',c:'#f0a04b',hi:'MIMO Grow เอง! ทำพลาดก็คือการเรียนรู้นะ มาลองโจทย์ท้าทายด้วยกันไหม?',ideas:['ขอโจทย์ท้าทายหน่อย','หนูทำไม่ได้ ท้อแล้ว','ทำผิดแล้วต้องทำยังไง?']},
+ talk:{n:'Talk',s:'ฝึกภาษาและเล่าเรื่อง',c:'#6cc59a',hi:'MIMO Talk ชอบฟังนิทาน มาช่วยกันแต่งเรื่อง และสอนคำใหม่ให้ MIMO นะ',ideas:['มาแต่งนิทานด้วยกัน','สอนคำใหม่ให้หน่อย','วันนี้หนูไปเที่ยวมา']},
+ heart:{n:'Heart',s:'รู้จักความรู้สึก',c:'#e86f8a',hi:'MIMO Heart มีไฟบอกความรู้สึก มาทายกันว่า MIMO รู้สึกยังไง',ideas:['วันนี้หนูรู้สึกเศร้า','โกรธแล้วทำยังไงดี?','เล่นทายความรู้สึกกัน']},
+ create:{n:'Create',s:'ฝึกคิดไอเดียใหม่',c:'#9b7be0',hi:'MIMO Create มีไอเดียแปลก ๆ เยอะเลย มาคิดอะไรใหม่ ๆ ด้วยกันนะ',ideas:['ช้อนใช้ทำอะไรได้อีก?','ประดิษฐ์สัตว์ตัวใหม่กัน','ถ้าบ้านบินได้จะเป็นยังไง?']}};
+function chatMode(k,greet){
+ if(!CHAT_MODES[k])k='logic';CHAT.mode=k;CHAT.hist=[];const M=CHAT_MODES[k];
+ $('chModes').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k?'true':'false'));
+ $('chSub').textContent='MIMO '+M.n+' · '+M.s+' · ตอบด้วย AI';
+ $('chIdeas').innerHTML=M.ideas.map(t=>'<button type="button">'+t+'</button>').join('');$('chIdeas').hidden=false;
+ if(typeof SR!=='undefined'&&SR&&showKey!==k)SR.setModel(k);
+ if(greet){CHAT.log.innerHTML='';chatAdd('mimo',M.hi);chatSpeak(M.hi,null)}
+}
 function chatBuild(){
  chatCss();
  const fab=document.createElement('button');fab.id='chatFab';fab.type='button';
  fab.innerHTML='<span aria-hidden="true">💬</span>คุยกับ MIMO <span class="ai">AI</span>';
  const box=document.createElement('section');box.id='chatBox';box.hidden=true;box.setAttribute('aria-label','คุยกับ MIMO');
- box.innerHTML=`<div class="ch-top"><div><b>คุยกับ MIMO</b><small>ตอบด้วย AI · ต้นแบบทดลอง</small></div><button type="button" id="chClose" aria-label="ปิด">×</button></div>
+ box.innerHTML=`<div class="ch-top"><div><b>คุยกับ MIMO</b><small id="chSub">ตอบด้วย AI · ต้นแบบทดลอง</small></div><button type="button" id="chClose" aria-label="ปิด">×</button></div>
+<div class="ch-modes" id="chModes" role="group" aria-label="เลือกหัวข้อที่จะฝึก"></div>
 <div class="ch-log" id="chLog" aria-live="polite"></div>
 <div class="ch-ideas" id="chIdeas"></div>
 <form class="ch-bar" id="chForm"><button type="button" class="ch-mic" id="chMic" aria-label="กดแล้วพูด">🎤</button><input id="chIn" maxlength="300" autocomplete="off" placeholder="กด 🎤 แล้วพูด หรือพิมพ์ก็ได้"><button class="ch-send" id="chSend">ส่ง</button></form>
 <div class="ch-note">MIMO ไม่เก็บสิ่งที่หนูพูด · ควรมีผู้ใหญ่อยู่ด้วยตอนคุย</div>`;
  document.body.append(fab,box);
- CHAT={hist:[],busy:false,rec:null,listening:false,log:$('chLog'),input:$('chIn')};
- const ideas=['ทำไมท้องฟ้าเป็นสีฟ้า?','เล่านิทานสั้น ๆ ให้ฟังหน่อย','ไดโนเสาร์กินอะไร?','เล่นทายปริศนากัน'];
- $('chIdeas').innerHTML=ideas.map(t=>`<button type="button">${t}</button>`).join('');
+ CHAT={mode:'',hist:[],busy:false,rec:null,listening:false,log:$('chLog'),input:$('chIn')};
+ $('chModes').innerHTML=Object.entries(CHAT_MODES).map(([k,M])=>`<button type="button" data-k="${k}" style="--c:${M.c}" aria-pressed="false">${M.n} <small>${M.s}</small></button>`).join('');
+ $('chModes').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.k!==CHAT.mode&&!CHAT.busy){chatMicStop();chatMode(b.dataset.k,true)}});
  $('chIdeas').addEventListener('click',e=>{const b=e.target.closest('button');if(b)chatSend(b.textContent)});
  fab.addEventListener('click',chatOpen);
  $('chClose').addEventListener('click',chatClose);
@@ -3770,7 +3790,8 @@ function chatAdd(cls,text){const d=document.createElement('div');d.className='ch
 function chatOpen(){
  $('chatFab').hidden=true;$('chatBox').hidden=false;
  const top=document.getElementById('showroom');if(top)top.scrollIntoView({behavior:'smooth',block:'start'});
- if(!CHAT.log.children.length){const hi='สวัสดีจ้า MIMO เอง! อยากคุยเรื่องอะไรกันดี?';chatAdd('mimo',hi);chatSpeak(hi,null)}
+ const k=typeof showKey!=='undefined'?showKey:'logic';
+ if(!CHAT.log.children.length||k!==CHAT.mode)chatMode(k,true);
  if(!$('chMic').hidden)$('chMic').focus();else CHAT.input.focus();
 }
 function chatClose(){chatMicStop();stopVoice();$('chatBox').hidden=true;$('chatFab').hidden=false}
@@ -3809,7 +3830,7 @@ async function chatSend(raw){
  CHAT.busy=true;$('chSend').disabled=true;$('chMic').disabled=true;
  let text='',audio=null;
  try{
-  const r=await fetch('/api/mimo',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:msg,history:CHAT.hist,voice:voiceOn})});
+  const r=await fetch('/api/mimo',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:msg,mode:CHAT.mode,history:CHAT.hist,voice:voiceOn})});
   const j=await r.json().catch(()=>({}));
   if(r.ok&&j.text){text=j.text;audio=j.audio||null;CHAT.hist.push({role:'kid',text:msg},{role:'mimo',text});CHAT.hist=CHAT.hist.slice(-8)}
   else if(r.status===429&&j.text)text=j.text;
