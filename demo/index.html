@@ -3743,6 +3743,10 @@ function chatCss(){
 .ch-mic.on{background:#e5484d;animation:chPulse 1s infinite}
 .ch-send{flex:none;border:0;background:#6d4fd8;color:#fff;border-radius:999px;padding:11px 14px;font:inherit;font-weight:700;cursor:pointer}
 .ch-send:disabled,.ch-mic:disabled{opacity:.45;cursor:default}
+#playTalk{display:inline-flex;align-items:center;gap:8px;margin-top:10px;padding:10px 16px;border:0;border-radius:999px;background:#6d4fd8;color:#fff;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(80,50,180,.25)}
+#playTalk .ai{font-size:11px;background:rgba(255,255,255,.22);padding:2px 7px;border-radius:999px}
+#f .ch-gmic{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:#ff7a59;color:#fff;font-size:19px;cursor:pointer;margin-right:6px}
+#f .ch-gmic.on{background:#e5484d;animation:chPulse 1s infinite}
 .ch-note{padding:0 14px 10px;font-size:11.5px;color:#8a84a6;text-align:center}
 @keyframes chPulse{0%,100%{box-shadow:0 0 0 0 rgba(229,72,77,.5)}50%{box-shadow:0 0 0 12px rgba(229,72,77,0)}}
 @media (max-width:600px){#chatBox{right:8px;left:8px;bottom:8px;width:auto;height:min(62vh,520px)}#chatFab{right:12px;bottom:12px}}
@@ -3787,10 +3791,10 @@ function chatBuild(){
  else $('chMic').addEventListener('click',()=>chatMic(SRx));
 }
 function chatAdd(cls,text){const d=document.createElement('div');d.className='ch-m '+cls;d.textContent=text;CHAT.log.appendChild(d);CHAT.log.scrollTop=CHAT.log.scrollHeight;return d}
-function chatOpen(){
+function chatOpen(e,from){
  $('chatFab').hidden=true;$('chatBox').hidden=false;
- const top=document.getElementById('showroom');if(top)top.scrollIntoView({behavior:'smooth',block:'start'});
- const k=typeof showKey!=='undefined'?showKey:'logic';
+ const k=from||(typeof showKey!=='undefined'?showKey:'logic');
+ if(!from){const top=document.getElementById('showroom');if(top)top.scrollIntoView({behavior:'smooth',block:'start'})}
  if(!CHAT.log.children.length||k!==CHAT.mode)chatMode(k,true);
  if(!$('chMic').hidden)$('chMic').focus();else CHAT.input.focus();
 }
@@ -3841,7 +3845,25 @@ async function chatSend(raw){
  wait.classList.remove('wait');wait.textContent=text;CHAT.log.scrollTop=CHAT.log.scrollHeight;
  chatSpeak(text,audio);
 }
-chatBuild();
+// In the play section: a button to talk with the robot being played, and a mic in the Think game's answer box
+function chatGameBits(){
+ const h=document.querySelector('h2 + p');const head=[...document.querySelectorAll('h2')].find(x=>x.textContent==='ลองเล่นกับ MIMO');
+ if(head&&head.nextElementSibling){const b=document.createElement('button');b.type='button';b.id='playTalk';b.innerHTML='🎤 คุยกับ MIMO ตัวนี้ด้วยเสียง <span class="ai">AI</span>';
+  b.addEventListener('click',()=>chatOpen(null,typeof current!=='undefined'&&CHAT_MODES[current]?current:'logic'));head.nextElementSibling.after(b)}
+ const SRx=window.SpeechRecognition||window.webkitSpeechRecognition,f=document.getElementById('f'),inp=document.getElementById('inp');
+ if(!SRx||!f||!inp)return;
+ const m=document.createElement('button');m.type='button';m.className='ch-gmic';m.textContent='🎤';m.setAttribute('aria-label','พูดคำตอบ');f.insertBefore(m,inp);
+ let rec=null;
+ m.addEventListener('click',()=>{
+  if(rec){try{rec.stop()}catch{}return}
+  stopVoice();const r=new SRx();r.lang='th-TH';r.interimResults=true;let said='';rec=r;
+  r.onstart=()=>{m.classList.add('on');inp.value='';inp.placeholder='MIMO กำลังฟัง…'};
+  r.onresult=e=>{said=[...e.results].map(x=>x[0].transcript).join('');inp.value=said};
+  r.onend=()=>{rec=null;m.classList.remove('on');inp.placeholder='หรือพิมพ์เองตรงนี้...';if(said.trim()){if(f.requestSubmit)f.requestSubmit();else f.dispatchEvent(new Event('submit',{cancelable:true}))}};
+  try{r.start()}catch{rec=null}
+ });
+}
+chatBuild();chatGameBits();
 </script>
 </body>
 </html>
