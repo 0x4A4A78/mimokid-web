@@ -3922,7 +3922,7 @@ async function liveStart(opt){
  ws.onclose=e=>{if(!L.ended){chatAdd('sys',L.ready?'สายหลุดไปแล้ว กด "คุยสดกับ MIMO" เพื่อโทรใหม่ได้นะ':'ต่อสายไม่สำเร็จ ลองใหม่อีกครั้งนะ');liveEnd()}};
  ws.onmessage=async e=>{let m;try{m=JSON.parse(typeof e.data==='string'?e.data:await e.data.text())}catch{return}
   if(m.setupComplete){L.ready=true;if(L.mic)await liveMic(L);ws.send(JSON.stringify({realtimeInput:{text:L.game?'เริ่มเล่นเลย':'สวัสดี MIMO'}}));liveSt(L.mic?'MIMO ฟังอยู่ พูดได้เลย':'แตะตัวเลือกหรือพิมพ์ตอบได้เลย');return}
-  if(m.toolCall){(m.toolCall.functionCalls||[]).forEach(fc=>{if(fc.name==='show_choices')liveChoices(L,(fc.args||{}).choices);try{ws.send(JSON.stringify({toolResponse:{functionResponses:[{id:fc.id,name:fc.name,response:{result:'shown'}}]}}))}catch{}});return}
+  if(m.toolCall){(m.toolCall.functionCalls||[]).forEach(fc=>{if(fc.name==='show_choices')liveChoices(L,(fc.args||{}).choices);try{ws.send(JSON.stringify({toolResponse:{functionResponses:[{id:fc.id,name:fc.name,response:{result:'shown'},scheduling:'SILENT'}]}}))}catch{}});return}
   if(m.goAway){chatAdd('sys','ใกล้หมดเวลาคุยสดแล้วนะ');return}
   const sc=m.serverContent;if(!sc)return;
   if(sc.interrupted){liveFlush(L);L.mimo=null}
@@ -3964,7 +3964,7 @@ function liveChoices(L,ch){
  const d=document.createElement('div');d.className='ch-cards';
  ch.slice(0,4).forEach(c=>{const b=document.createElement('button');b.type='button';const e=document.createElement('span');e.className='e';e.textContent=String(c.emoji||'').slice(0,4);b.append(e,document.createTextNode(String(c.label||'').slice(0,30)));
   b.onclick=()=>{if(d.classList.contains('old'))return;d.classList.add('old');b.classList.add('pick');liveText('[แตะ] '+(c.label||''),(c.emoji||'')+' '+(c.label||''))};d.appendChild(b)});
- CHAT.log.appendChild(d);CHAT.log.scrollTop=CHAT.log.scrollHeight;L.mimo=null;
+ CHAT.log.appendChild(d);CHAT.log.scrollTop=CHAT.log.scrollHeight;
 }
 function liveFlush(L){L.srcs.forEach(s=>{try{s.onended=null;s.stop()}catch{}});L.srcs=[];L.next=0;L.st.mode='idle';clip=null;liveSt('MIMO ฟังอยู่ พูดได้เลย')}
 function liveEnd(){

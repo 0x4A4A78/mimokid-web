@@ -11,6 +11,7 @@ const { SYSTEM, MODES, PLAY, GAMES, GAME_RULES } = require('./_prompt.js');
 // In a game, MIMO puts choices on screen for the child to tap.
 const TOOLS = [{ functionDeclarations: [{
   name: 'show_choices',
+  behavior: 'NON_BLOCKING', // MIMO keeps talking while the cards appear, instead of starting its turn over
   description: 'แสดงตัวเลือก 2–4 ข้อบนจอให้เด็กแตะเลือก',
   parameters: { type: 'OBJECT', properties: { choices: { type: 'ARRAY', items: { type: 'OBJECT', properties: { emoji: { type: 'STRING' }, label: { type: 'STRING' } }, required: ['emoji', 'label'] } } }, required: ['choices'] }
 }] }];
