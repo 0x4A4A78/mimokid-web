@@ -3754,6 +3754,12 @@ function chatCss(){
 #chLiveSt{font-size:13px;color:#4a3f80;text-align:center;display:flex;align-items:center;justify-content:center;gap:8px}
 #chLiveSt[hidden]{display:none}
 #chLiveSt i{width:10px;height:10px;border-radius:50%;background:#22b07d;animation:chPulse 1.2s infinite}
+.ch-cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:2px 0 4px}
+.ch-cards button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 6px;border:2px solid #ddd5f7;border-radius:16px;background:#fff;font:inherit;font-size:15px;font-weight:700;color:#1d1b33;cursor:pointer}
+.ch-cards button .e{font-size:30px;line-height:1.1}
+.ch-cards button:hover{border-color:#6d4fd8}
+.ch-cards.old button{opacity:.45;cursor:default}.ch-cards.old button.pick{opacity:1;border-color:#6d4fd8;background:#f2effc}
+.ch-sys-act{display:block;margin:6px auto 0;border:1px solid #ddd5f7;background:#fff;color:#4a3f80;border-radius:999px;padding:5px 12px;font:inherit;font-size:12.5px;cursor:pointer}
 #chCut{border:1px solid #ddd5f7;background:#fff;color:#4a3f80;border-radius:999px;padding:4px 10px;font:inherit;font-size:12.5px;cursor:pointer}
 #chLiveSt.talk i{background:#6d4fd8}
 .ch-note{padding:0 14px 10px;font-size:11.5px;color:#8a84a6;text-align:center}
@@ -3840,6 +3846,7 @@ function chatSpeak(text,b64){
 async function chatSend(raw){
  const msg=String(raw||'').trim().slice(0,300);
  if(!msg||CHAT.busy)return;
+ if(LIVE){if(LIVE.ready)liveText(msg);CHAT.input.value='';return}
  chatMicStop();stopVoice();CHAT.input.value='';$('chIdeas').hidden=true;
  chatAdd('kid',msg);const wait=chatAdd('mimo wait','MIMO กำลังคิด…');
  CHAT.busy=true;$('chSend').disabled=true;$('chMic').disabled=true;
@@ -3890,20 +3897,21 @@ const LIVE_WORKLET="class P extends AudioWorkletProcessor{constructor(){super();
 document.addEventListener('click',e=>{if(e.target&&e.target.id==='chCut')liveCut()});
 function liveSt(text,talk){const el=$('chLiveSt');el.hidden=!text;el.className=talk?'talk':'';el.innerHTML=text?'<i></i>'+text:''}
 function liveBtn(){const b=$('chLive');if(LIVE){b.classList.add('on');const left=Math.max(0,Math.ceil((LIVE.until-Date.now())/1000));b.innerHTML='วางสาย <small>เหลือเวลา '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+' นาที</small>'}else{b.classList.remove('on');b.innerHTML='📞 คุยสดกับ MIMO <small>พูดโต้ตอบได้เลย ไม่ต้องกดทีละครั้ง</small>'}
- $('chMic').disabled=$('chSend').disabled=CHAT.input.disabled=!!LIVE}
+ $('chMic').disabled=!!LIVE;CHAT.input.placeholder=LIVE?'พิมพ์คุยกับ MIMO ระหว่างโทรก็ได้':'กด 🎤 แล้วพูด หรือพิมพ์ก็ได้'}
 function b64pcm(f32){const n=f32.length,u=new Uint8Array(n*2),v=new DataView(u.buffer);for(let i=0;i<n;i++){const x=Math.max(-1,Math.min(1,f32[i]));v.setInt16(i*2,x<0?x*32768:x*32767,true)}let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)}
-async function liveStart(){
+async function liveStart(opt){
+ opt=opt||{};
  if(LIVE||CHAT.busy)return;
  if(!navigator.mediaDevices||!window.AudioWorkletNode||!window.WebSocket){chatAdd('sys','เครื่องนี้คุยสดไม่ได้ ลองใช้ Chrome หรือพิมพ์คุยแทนนะ');return}
  chatMicStop();stopVoice();
- const L=LIVE={ws:null,mic:null,mctx:null,node:null,srcs:[],next:0,quiet:0,drop:false,heard:false,kid:null,mimo:null,until:Date.now()+5*60e3,tick:0,ready:false,ended:false};
+ const L=LIVE={game:opt.game||'',st:opt.st||SL,ws:null,mic:null,mctx:null,node:null,srcs:[],next:0,quiet:0,drop:false,heard:false,kid:null,mimo:null,until:Date.now()+5*60e3,tick:0,ready:false,ended:false};
  liveBtn();liveSt('กำลังโทรหา MIMO…');
  try{
   L.mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
- }catch{liveEnd();chatAdd('sys','ยังเปิดไมค์ไม่ได้ ลองกดอนุญาตไมค์ในเบราว์เซอร์ก่อนนะ');return}
+ }catch{L.mic=null;chatAdd('sys','ยังเปิดไมค์ไม่ได้ (กดอนุญาตไมค์ในเบราว์เซอร์ได้) ระหว่างนี้แตะตัวเลือกหรือพิมพ์คุยกับ MIMO ได้นะ')}
  if(L.ended)return liveEnd();
  let j={};
- try{const r=await fetch('/api/live',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({mode:CHAT.mode})});j=await r.json().catch(()=>({}));
+ try{const r=await fetch('/api/live',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({mode:CHAT.mode,game:L.game||undefined})});j=await r.json().catch(()=>({}));
   if(!r.ok||!j.token){liveEnd();chatAdd('sys',j.text||(j.error==='no_key'?'ยังไม่ได้เชื่อม AI: ผู้ดูแลเว็บต้องใส่คีย์ Gemini ก่อน':'ตอนนี้คุยสดไม่ได้ ลองพิมพ์คุยแทนนะ'));return}
  }catch{liveEnd();chatAdd('sys','ตอนนี้คุยสดไม่ได้ ลองพิมพ์คุยแทนนะ');return}
  if(L.ended)return;
@@ -3913,7 +3921,8 @@ async function liveStart(){
  ws.onerror=()=>{};
  ws.onclose=e=>{if(!L.ended){chatAdd('sys',L.ready?'สายหลุดไปแล้ว กด "คุยสดกับ MIMO" เพื่อโทรใหม่ได้นะ':'ต่อสายไม่สำเร็จ ลองใหม่อีกครั้งนะ');liveEnd()}};
  ws.onmessage=async e=>{let m;try{m=JSON.parse(typeof e.data==='string'?e.data:await e.data.text())}catch{return}
-  if(m.setupComplete){L.ready=true;await liveMic(L);ws.send(JSON.stringify({realtimeInput:{text:'สวัสดี MIMO'}}));liveSt('MIMO ฟังอยู่ พูดได้เลย');return}
+  if(m.setupComplete){L.ready=true;if(L.mic)await liveMic(L);ws.send(JSON.stringify({realtimeInput:{text:L.game?'เริ่มเล่นเลย':'สวัสดี MIMO'}}));liveSt(L.mic?'MIMO ฟังอยู่ พูดได้เลย':'แตะตัวเลือกหรือพิมพ์ตอบได้เลย');return}
+  if(m.toolCall){(m.toolCall.functionCalls||[]).forEach(fc=>{if(fc.name==='show_choices')liveChoices(L,(fc.args||{}).choices);try{ws.send(JSON.stringify({toolResponse:{functionResponses:[{id:fc.id,name:fc.name,response:{result:'shown'}}]}}))}catch{}});return}
   if(m.goAway){chatAdd('sys','ใกล้หมดเวลาคุยสดแล้วนะ');return}
   const sc=m.serverContent;if(!sc)return;
   if(sc.interrupted){liveFlush(L);L.mimo=null}
@@ -3943,12 +3952,21 @@ function livePlay(L,d){
  fxGraph();setFX();
  const s=ctx.createBufferSource();s.buffer=buf;s.connect(FX.input);
  const at=Math.max(ctx.currentTime+0.04,L.next);s.start(at);L.next=at+buf.duration;L.srcs.push(s);
- s.onended=()=>{L.srcs=L.srcs.filter(x=>x!==s);if(!L.srcs.length&&LIVE===L){L.quiet=Date.now()+450;SL.mode='idle';clip=null;liveSt('MIMO ฟังอยู่ พูดได้เลย')}};
- if(SL.mode!=='speaking'){quietGames();SL.mode='speaking';SL.sid=speechId;liveSt('MIMO กำลังพูด… <button type="button" id="chCut">✋ แตะเพื่อพูดแทรก</button>',true)}
+ s.onended=()=>{L.srcs=L.srcs.filter(x=>x!==s);if(!L.srcs.length&&LIVE===L){L.quiet=Date.now()+450;L.st.mode='idle';clip=null;liveSt('MIMO ฟังอยู่ พูดได้เลย')}};
+ if(L.st.mode!=='speaking'){quietGames();L.st.mode='speaking';if(L.st===SL)SL.sid=speechId;liveSt('MIMO กำลังพูด… <button type="button" id="chCut">✋ แตะเพื่อพูดแทรก</button>',true)}
  clip={a:{pause(){}},fin(){},fx:true};
 }
 function liveCut(){const L=LIVE;if(!L||!L.srcs.length)return;L.drop=true;liveFlush(L);L.quiet=0;if(L.mimo){L.mimo.textContent+=' …';L.mimo=null}}
-function liveFlush(L){L.srcs.forEach(s=>{try{s.onended=null;s.stop()}catch{}});L.srcs=[];L.next=0;SL.mode='idle';clip=null;liveSt('MIMO ฟังอยู่ พูดได้เลย')}
+function liveText(t,shown){const L=LIVE;if(!L||!L.ws||L.ws.readyState!==1)return;liveCut();chatAdd('kid',shown||t);L.kid=null;L.ws.send(JSON.stringify({realtimeInput:{text:t}}))}
+function liveChoices(L,ch){
+ if(!Array.isArray(ch)||!ch.length)return;
+ CHAT.log.querySelectorAll('.ch-cards').forEach(x=>x.classList.add('old'));
+ const d=document.createElement('div');d.className='ch-cards';
+ ch.slice(0,4).forEach(c=>{const b=document.createElement('button');b.type='button';const e=document.createElement('span');e.className='e';e.textContent=String(c.emoji||'').slice(0,4);b.append(e,document.createTextNode(String(c.label||'').slice(0,30)));
+  b.onclick=()=>{if(d.classList.contains('old'))return;d.classList.add('old');b.classList.add('pick');liveText('[แตะ] '+(c.label||''),(c.emoji||'')+' '+(c.label||''))};d.appendChild(b)});
+ CHAT.log.appendChild(d);CHAT.log.scrollTop=CHAT.log.scrollHeight;L.mimo=null;
+}
+function liveFlush(L){L.srcs.forEach(s=>{try{s.onended=null;s.stop()}catch{}});L.srcs=[];L.next=0;L.st.mode='idle';clip=null;liveSt('MIMO ฟังอยู่ พูดได้เลย')}
 function liveEnd(){
  const L=LIVE;if(!L)return;L.ended=true;LIVE=null;clearInterval(L.tick);
  try{if(L.ws&&L.ws.readyState<2)L.ws.close()}catch{}
@@ -3956,6 +3974,24 @@ function liveEnd(){
  if(L.mic)L.mic.getTracks().forEach(t=>t.stop());
  liveFlush(L);liveSt('');liveBtn();
 }
+// The talking games start as MIMO-run AI games; the old scripted version stays one tap away
+const AI_GAMES={odd:'logic',ana:'logic',story:'talk',teach:'talk',feel:'heart',calm:'heart',uses:'create',invent:'create'};
+let aiBypass=false;
+function gameState(k){return {logic:live,grow:gLive,talk:TLive,heart:HLive,create:CLive}[k]||SL}
+document.addEventListener('click',e=>{
+ const b=e.target.closest&&e.target.closest('#startBtn,#tStartBtn,#hStartBtn,#cStartBtn');
+ if(!b||aiBypass)return;
+ const sec=b.closest('#logic,#grow,#talk,#heart,#create'),tab=sec&&sec.querySelector('.gtabs .gt.on'),g=tab&&tab.dataset.g;
+ if(!g||!AI_GAMES[g])return;
+ e.preventDefault();e.stopImmediatePropagation();
+ const k=AI_GAMES[g],name=tab.childNodes[0].textContent.trim();
+ liveEnd();chatOpen(null,k);CHAT.log.innerHTML='';
+ $('chSub').textContent='เกม '+name+' · MIMO '+CHAT_MODES[k].n+' เล่นด้วย AI';$('chIdeas').hidden=true;
+ const n=chatAdd('sys','MIMO จะพาเล่นเกม “'+name+'” ด้วยเสียง พูดตอบหรือแตะตัวเลือกได้เลย');
+ const old=document.createElement('button');old.type='button';old.className='ch-sys-act';old.textContent='เล่นแบบเดิม (ไม่ใช้ AI)';
+ old.onclick=()=>{chatClose();aiBypass=true;try{b.click()}finally{aiBypass=false}};n.appendChild(old);
+ liveStart({game:g,st:gameState(k)});
+},true);
 chatBuild();chatGameBits();
 </script>
 </body>
