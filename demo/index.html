@@ -1248,7 +1248,11 @@ function autoPack(){
  return pick?pick[0]:VOICE_PACKS.find(p=>p.dir===null);
 }
 const vsPack=()=>{const q=VOICE_PACKS.find(p=>p.id===VS.pack);return VS.packChosen&&q&&packCoverage(q)!==0?q:autoPack()};
-const clipOK=k=>hasClip(vsPack().dir,k);
+// A line the chosen pack has not recorded plays from a pack that has it, instead of going quiet
+// (the device voice is used for it only when the visitor picked the device voice and this device has a Thai one).
+let clipPack=null;
+const deviceThai=()=>{try{return speechSynthesis.getVoices().some(v=>/^th/i.test(v.lang))}catch{return false}};
+const clipOK=k=>{const p=vsPack();if(hasClip(p.dir,k)){clipPack=p;return true}const a=autoPack();if(a!==p&&(p.dir!==null||!deviceThai())&&hasClip(a.dir,k)){clipPack=a;return true}clipPack=null;return false};
 // Device voice for a line the pack has not recorded: pickVoice prefers one of the pack's gender.
 const isFemaleVoice=v=>/premwadee|achara|kanya|narisa|female|หญิง/i.test(v.name);
 const isMaleVoice=v=>/niwat|pattara|\bmale\b|ชาย/i.test(v.name);
@@ -1319,7 +1323,7 @@ function mouthWave(t){const l=voiceLevel();return l<0?0.5+Math.abs(Math.sin(t*13
 function stopClip(){if(clip){const c=clip;clip=null;try{c.a.pause()}catch{}c.fin(false)}}
 function stopVoice(){try{speechSynthesis.cancel()}catch{}stopClip()}
 function playClip(k){return new Promise(res=>{
- const pack=vsPack(),st=vsStyle();let a;try{a=new Audio('voice/'+(pack.dir||'')+k+'.mp3')}catch{return res(false)}
+ const pack=clipPack||vsPack(),st=vsStyle();let a;try{a=new Audio('voice/'+(pack.dir||'')+k+'.mp3')}catch{return res(false)}
  const ctx=audioCtx(),useFx=!!(ctx&&ctx.state==='running');let src=null;
  const rate=VS.speed*(useFx?1:(st.plain||1)),keep=useFx||!st.plain;
  const apply=()=>{try{a.preservesPitch=keep;a.mozPreservesPitch=keep;a.webkitPreservesPitch=keep}catch{}try{a.defaultPlaybackRate=rate;a.playbackRate=rate}catch{}};
