@@ -70,9 +70,11 @@ module.exports = async (req, res) => {
       model: 'models/' + model,
       generationConfig: { responseModalities: ['AUDIO'], speechConfig },
       systemInstruction: { parts: [{ text: SYSTEM + '\n\n' + MODES[mode] + PLAY +
-        '\nนี่คือการคุยด้วยเสียงแบบสด พูดเป็นภาษาไทยเสมอ ตอบสั้น ๆ เป็นธรรมชาติ ทีละ 1–2 ประโยค แล้วรอฟังเด็ก ถ้าได้ยินไม่ชัด ให้ถามซ้ำอย่างใจดี เริ่มด้วยการทักทายสั้น ๆ และชวนเล่นกิจกรรมของหัวข้อนี้' }] },
+        '\nนี่คือการคุยด้วยเสียงแบบสด พูดเป็นภาษาไทยเสมอ ตอบสั้น ๆ เป็นธรรมชาติ ทีละ 1–2 ประโยค แล้วรอฟังเด็ก ถ้าได้ยินไม่ชัด ให้ถามซ้ำอย่างใจดี เด็กอาจพูดช้า หยุดคิด หรือพูดไม่ชัด ให้รอและเดาความหมายอย่างใจดี เริ่มด้วยการทักทายสั้น ๆ แล้วถามว่าวันนี้อยากคุยหรือเล่นอะไร พร้อมเสนอไอเดียหนึ่งอย่างจากความถนัดของตัวเอง' }] },
       inputAudioTranscription: {},
-      outputAudioTranscription: {}
+      outputAudioTranscription: {},
+      // children pause to think: wait a little longer before deciding they have finished
+      realtimeInputConfig: { automaticActivityDetection: { endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', silenceDurationMs: 900 } }
     };
     const now = Date.now();
     const r = await fetch(`${API}/auth_tokens`, {
