@@ -3747,6 +3747,14 @@ function chatCss(){
 #playTalk .ai{font-size:11px;background:rgba(255,255,255,.22);padding:2px 7px;border-radius:999px}
 #f .ch-gmic{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:#ff7a59;color:#fff;font-size:19px;cursor:pointer;margin-right:6px}
 #f .ch-gmic.on{background:#e5484d;animation:chPulse 1s infinite}
+.ch-live{padding:10px 12px 0;display:flex;flex-direction:column;gap:6px}
+#chLive{border:0;border-radius:16px;padding:11px 14px;background:linear-gradient(135deg,#22b07d,#139a6b);color:#fff;font:inherit;font-weight:700;font-size:15px;cursor:pointer;text-align:left;display:flex;flex-direction:column;box-shadow:0 6px 16px rgba(19,154,107,.3)}
+#chLive small{font-weight:500;font-size:12px;opacity:.9}
+#chLive.on{background:#e5484d;box-shadow:0 6px 16px rgba(229,72,77,.3)}
+#chLiveSt{font-size:13px;color:#4a3f80;text-align:center;display:flex;align-items:center;justify-content:center;gap:8px}
+#chLiveSt[hidden]{display:none}
+#chLiveSt i{width:10px;height:10px;border-radius:50%;background:#22b07d;animation:chPulse 1.2s infinite}
+#chLiveSt.talk i{background:#6d4fd8}
 .ch-note{padding:0 14px 10px;font-size:11.5px;color:#8a84a6;text-align:center}
 @keyframes chPulse{0%,100%{box-shadow:0 0 0 0 rgba(229,72,77,.5)}50%{box-shadow:0 0 0 12px rgba(229,72,77,0)}}
 @media (max-width:600px){#chatBox{right:8px;left:8px;bottom:8px;width:auto;height:min(62vh,520px)}#chatFab{right:12px;bottom:12px}}
@@ -3776,15 +3784,17 @@ function chatBuild(){
 <div class="ch-modes" id="chModes" role="group" aria-label="เลือกหัวข้อที่จะฝึก"></div>
 <div class="ch-log" id="chLog" aria-live="polite"></div>
 <div class="ch-ideas" id="chIdeas"></div>
+<div class="ch-live"><button type="button" id="chLive">📞 คุยสดกับ MIMO <small>พูดโต้ตอบได้เลย ไม่ต้องกดทีละครั้ง</small></button><span id="chLiveSt" hidden></span></div>
 <form class="ch-bar" id="chForm"><button type="button" class="ch-mic" id="chMic" aria-label="กดแล้วพูด">🎤</button><input id="chIn" maxlength="300" autocomplete="off" placeholder="กด 🎤 แล้วพูด หรือพิมพ์ก็ได้"><button class="ch-send" id="chSend">ส่ง</button></form>
 <div class="ch-note">MIMO ไม่เก็บสิ่งที่หนูพูด · ควรมีผู้ใหญ่อยู่ด้วยตอนคุย</div>`;
  document.body.append(fab,box);
  CHAT={mode:'',hist:[],busy:false,rec:null,listening:false,log:$('chLog'),input:$('chIn')};
  $('chModes').innerHTML=Object.entries(CHAT_MODES).map(([k,M])=>`<button type="button" data-k="${k}" style="--c:${M.c}" aria-pressed="false">${M.n} <small>${M.s}</small></button>`).join('');
- $('chModes').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.k!==CHAT.mode&&!CHAT.busy){chatMicStop();chatMode(b.dataset.k,true)}});
+ $('chModes').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.k!==CHAT.mode&&!CHAT.busy){const was=!!LIVE;liveEnd();chatMicStop();chatMode(b.dataset.k,!was);if(was)liveStart()}});
  $('chIdeas').addEventListener('click',e=>{const b=e.target.closest('button');if(b)chatSend(b.textContent)});
  fab.addEventListener('click',chatOpen);
  $('chClose').addEventListener('click',chatClose);
+ $('chLive').addEventListener('click',()=>LIVE?liveEnd():liveStart());
  $('chForm').addEventListener('submit',e=>{e.preventDefault();chatSend(CHAT.input.value)});
  const SRx=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SRx){$('chMic').hidden=true;CHAT.input.placeholder='พิมพ์คุยกับ MIMO ได้เลย'}
@@ -3798,7 +3808,7 @@ function chatOpen(e,from){
  if(!CHAT.log.children.length||k!==CHAT.mode)chatMode(k,true);
  if(!$('chMic').hidden)$('chMic').focus();else CHAT.input.focus();
 }
-function chatClose(){chatMicStop();stopVoice();$('chatBox').hidden=true;$('chatFab').hidden=false}
+function chatClose(){liveEnd();chatMicStop();stopVoice();$('chatBox').hidden=true;$('chatFab').hidden=false}
 function chatMicStop(){if(CHAT.rec){try{CHAT.rec.stop()}catch{}}}
 function chatMic(SRx){
  if(CHAT.listening)return chatMicStop();
@@ -3845,6 +3855,14 @@ async function chatSend(raw){
  wait.classList.remove('wait');wait.textContent=text;CHAT.log.scrollTop=CHAT.log.scrollHeight;
  chatSpeak(text,audio);
 }
+// A spoken answer that names one of the buttons on screen ("สุนัข", "ข้อสอง") presses that button.
+function gameSaid(said){
+ const t=said.replace(/\s+/g,'');const btns=[...document.querySelectorAll('#picks button,#chips button,#choices button')].filter(b=>b.offsetParent&&!b.disabled);
+ const lab=b=>b.textContent.replace(/[^\u0E00-\u0E7Fa-zA-Z0-9]/g,'');
+ let hit=btns.find(b=>{const l=lab(b);return l&&(t.includes(l)||(t.length>=2&&l.includes(t)))});
+ if(!hit){const n=['หนึ่ง','สอง','สาม','สี่'].findIndex(w=>t.includes('ข้อ'+w)||t.includes('อัน'+w)||t.includes('ตัวที่'+w));const picks=btns.filter(b=>b.closest('#picks'));if(n>=0&&picks[n])hit=picks[n]}
+ if(!hit)return false;document.getElementById('inp').value='';hit.click();return true;
+}
 // In the play section: a button to talk with the robot being played, and a mic in the Think game's answer box
 function chatGameBits(){
  const h=document.querySelector('h2 + p');const head=[...document.querySelectorAll('h2')].find(x=>x.textContent==='ลองเล่นกับ MIMO');
@@ -3859,9 +3877,79 @@ function chatGameBits(){
   stopVoice();const r=new SRx();r.lang='th-TH';r.interimResults=true;let said='';rec=r;
   r.onstart=()=>{m.classList.add('on');inp.value='';inp.placeholder='MIMO กำลังฟัง…'};
   r.onresult=e=>{said=[...e.results].map(x=>x[0].transcript).join('');inp.value=said};
-  r.onend=()=>{rec=null;m.classList.remove('on');inp.placeholder='หรือพิมพ์เองตรงนี้...';if(said.trim()){if(f.requestSubmit)f.requestSubmit();else f.dispatchEvent(new Event('submit',{cancelable:true}))}};
+  r.onend=()=>{rec=null;m.classList.remove('on');inp.placeholder='หรือพิมพ์เองตรงนี้...';if(said.trim()){if(gameSaid(said))return;if(f.requestSubmit)f.requestSubmit();else f.dispatchEvent(new Event('submit',{cancelable:true}))}};
   try{r.start()}catch{rec=null}
  });
+}
+// ---- คุยสด: real-time voice with the Gemini Live API ----
+// /api/live gives a one-time token; the child's voice streams up as 16 kHz PCM and MIMO's voice streams back at 24 kHz.
+// MIMO's reply plays through the same voice-style chain as the recorded clips, so the styles and the moving mouth work.
+var LIVE=null;
+const LIVE_WORKLET="class P extends AudioWorkletProcessor{constructor(){super();this.b=[];this.n=0}process(i){const c=i[0]&&i[0][0];if(c){this.b.push(new Float32Array(c));this.n+=c.length;if(this.n>=1600){const o=new Float32Array(this.n);let k=0;for(const x of this.b){o.set(x,k);k+=x.length}this.b=[];this.n=0;this.port.postMessage(o,[o.buffer])}}return true}}registerProcessor('mimo-mic',P)";
+function liveSt(text,talk){const el=$('chLiveSt');el.hidden=!text;el.className=talk?'talk':'';el.innerHTML=text?'<i></i>'+text:''}
+function liveBtn(){const b=$('chLive');if(LIVE){b.classList.add('on');const left=Math.max(0,Math.ceil((LIVE.until-Date.now())/1000));b.innerHTML='วางสาย <small>เหลือเวลา '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+' นาที</small>'}else{b.classList.remove('on');b.innerHTML='📞 คุยสดกับ MIMO <small>พูดโต้ตอบได้เลย ไม่ต้องกดทีละครั้ง</small>'}
+ $('chMic').disabled=$('chSend').disabled=CHAT.input.disabled=!!LIVE}
+function b64pcm(f32){const n=f32.length,u=new Uint8Array(n*2),v=new DataView(u.buffer);for(let i=0;i<n;i++){const x=Math.max(-1,Math.min(1,f32[i]));v.setInt16(i*2,x<0?x*32768:x*32767,true)}let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)}
+async function liveStart(){
+ if(LIVE||CHAT.busy)return;
+ if(!navigator.mediaDevices||!window.AudioWorkletNode||!window.WebSocket){chatAdd('sys','เครื่องนี้คุยสดไม่ได้ ลองใช้ Chrome หรือพิมพ์คุยแทนนะ');return}
+ chatMicStop();stopVoice();
+ const L=LIVE={ws:null,mic:null,mctx:null,node:null,srcs:[],next:0,kid:null,mimo:null,until:Date.now()+5*60e3,tick:0,ready:false,ended:false};
+ liveBtn();liveSt('กำลังโทรหา MIMO…');
+ try{
+  L.mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
+ }catch{liveEnd();chatAdd('sys','ยังเปิดไมค์ไม่ได้ ลองกดอนุญาตไมค์ในเบราว์เซอร์ก่อนนะ');return}
+ if(L.ended)return liveEnd();
+ let j={};
+ try{const r=await fetch('/api/live',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({mode:CHAT.mode})});j=await r.json().catch(()=>({}));
+  if(!r.ok||!j.token){liveEnd();chatAdd('sys',j.text||(j.error==='no_key'?'ยังไม่ได้เชื่อม AI: ผู้ดูแลเว็บต้องใส่คีย์ Gemini ก่อน':'ตอนนี้คุยสดไม่ได้ ลองพิมพ์คุยแทนนะ'));return}
+ }catch{liveEnd();chatAdd('sys','ตอนนี้คุยสดไม่ได้ ลองพิมพ์คุยแทนนะ');return}
+ if(L.ended)return;
+ L.until=Date.now()+(j.minutes||5)*60e3;
+ const ws=L.ws=new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token='+encodeURIComponent(j.token));
+ ws.onopen=()=>ws.send(JSON.stringify({setup:j.setup}));
+ ws.onerror=()=>{};
+ ws.onclose=e=>{if(!L.ended){chatAdd('sys',L.ready?'สายหลุดไปแล้ว กด "คุยสดกับ MIMO" เพื่อโทรใหม่ได้นะ':'ต่อสายไม่สำเร็จ ลองใหม่อีกครั้งนะ');liveEnd()}};
+ ws.onmessage=async e=>{let m;try{m=JSON.parse(typeof e.data==='string'?e.data:await e.data.text())}catch{return}
+  if(m.setupComplete){L.ready=true;await liveMic(L);ws.send(JSON.stringify({realtimeInput:{text:'สวัสดี MIMO'}}));liveSt('MIMO ฟังอยู่ พูดได้เลย');return}
+  if(m.goAway){chatAdd('sys','ใกล้หมดเวลาคุยสดแล้วนะ');return}
+  const sc=m.serverContent;if(!sc)return;
+  if(sc.interrupted){liveFlush(L);L.mimo=null}
+  (sc.modelTurn&&sc.modelTurn.parts||[]).forEach(p=>{if(p.inlineData&&/audio/.test(p.inlineData.mimeType||'audio'))livePlay(L,p.inlineData)});
+  if(sc.inputTranscription&&sc.inputTranscription.text&&L.ready&&L.heard){if(!L.kid)L.kid=chatAdd('kid','');L.kid.textContent+=sc.inputTranscription.text;CHAT.log.scrollTop=CHAT.log.scrollHeight}
+  if(sc.outputTranscription&&sc.outputTranscription.text){L.kid=null;if(!L.mimo)L.mimo=chatAdd('mimo','');L.mimo.textContent+=sc.outputTranscription.text;CHAT.log.scrollTop=CHAT.log.scrollHeight}
+  if(sc.turnComplete){L.mimo=null;L.kid=null;L.heard=true}
+ };
+ L.tick=setInterval(()=>{if(Date.now()>=L.until){chatAdd('sys','ครบ 5 นาทีแล้ว MIMO ขอพักก่อนนะ กดโทรใหม่ได้เลย');liveEnd()}else liveBtn()},1000);
+}
+async function liveMic(L){
+ try{
+  const c=L.mctx=new AudioContext({sampleRate:16000});
+  const url=URL.createObjectURL(new Blob([LIVE_WORKLET],{type:'text/javascript'}));await c.audioWorklet.addModule(url);URL.revokeObjectURL(url);
+  const src=c.createMediaStreamSource(L.mic),node=L.node=new AudioWorkletNode(c,'mimo-mic');
+  node.port.onmessage=e=>{if(L.ws&&L.ws.readyState===1)L.ws.send(JSON.stringify({realtimeInput:{audio:{data:b64pcm(e.data),mimeType:'audio/pcm;rate='+c.sampleRate}}}))};
+  src.connect(node);
+ }catch{chatAdd('sys','เปิดไมค์ไม่สำเร็จ');liveEnd()}
+}
+function livePlay(L,d){
+ const ctx=audioCtx();if(!ctx)return;
+ const rate=+((d.mimeType||'').match(/rate=(\d+)/)||[])[1]||24000;
+ const bin=atob(d.data),n=bin.length>>1,buf=ctx.createBuffer(1,n,rate),ch=buf.getChannelData(0);
+ for(let i=0;i<n;i++){let v=bin.charCodeAt(i*2)|(bin.charCodeAt(i*2+1)<<8);if(v>=32768)v-=65536;ch[i]=v/32768}
+ fxGraph();setFX();
+ const s=ctx.createBufferSource();s.buffer=buf;s.connect(FX.input);
+ const at=Math.max(ctx.currentTime+0.04,L.next);s.start(at);L.next=at+buf.duration;L.srcs.push(s);
+ s.onended=()=>{L.srcs=L.srcs.filter(x=>x!==s);if(!L.srcs.length&&LIVE===L){SL.mode='idle';clip=null;liveSt('MIMO ฟังอยู่ พูดได้เลย')}};
+ if(SL.mode!=='speaking'){quietGames();SL.mode='speaking';SL.sid=speechId;liveSt('MIMO กำลังพูด…',true)}
+ clip={a:{pause(){}},fin(){},fx:true};
+}
+function liveFlush(L){L.srcs.forEach(s=>{try{s.onended=null;s.stop()}catch{}});L.srcs=[];L.next=0;SL.mode='idle';clip=null;liveSt('MIMO ฟังอยู่ พูดได้เลย')}
+function liveEnd(){
+ const L=LIVE;if(!L)return;L.ended=true;LIVE=null;clearInterval(L.tick);
+ try{if(L.ws&&L.ws.readyState<2)L.ws.close()}catch{}
+ try{L.node&&L.node.disconnect()}catch{}try{L.mctx&&L.mctx.close()}catch{}
+ if(L.mic)L.mic.getTracks().forEach(t=>t.stop());
+ liveFlush(L);liveSt('');liveBtn();
 }
 chatBuild();chatGameBits();
 </script>
