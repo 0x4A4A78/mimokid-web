@@ -6,7 +6,14 @@
 // Env: GEMINI_API_KEY (required), GEMINI_LIVE_MODEL (optional; otherwise the newest Live model the key can use),
 //      GEMINI_LIVE_VOICE (optional prebuilt voice), MIMO_LIVE_DAILY_CAP (sessions per instance per day, default 300).
 
-const { SYSTEM, MODES, PLAY } = require('./_prompt.js');
+const { SYSTEM, MODES, PLAY, GAMES, GAME_RULES } = require('./_prompt.js');
+
+// In a game, MIMO puts choices on screen for the child to tap.
+const TOOLS = [{ functionDeclarations: [{
+  name: 'show_choices',
+  description: 'แสดงตัวเลือก 2–4 ข้อบนจอให้เด็กแตะเลือก',
+  parameters: { type: 'OBJECT', properties: { choices: { type: 'ARRAY', items: { type: 'OBJECT', properties: { emoji: { type: 'STRING' }, label: { type: 'STRING' } }, required: ['emoji', 'label'] } } }, required: ['choices'] }
+}] }];
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 const VOICE = process.env.GEMINI_LIVE_VOICE || 'Leda';
 const DAILY_CAP = +process.env.MIMO_LIVE_DAILY_CAP || 300;
@@ -56,7 +63,8 @@ module.exports = async (req, res) => {
   if (!key) return send(503, { error: 'no_key' });
   let b = req.body;
   if (typeof b === 'string') { try { b = JSON.parse(b); } catch { b = {}; } }
-  const mode = MODES[b && b.mode] ? b.mode : 'logic';
+  const game = GAMES[b && b.game] ? b.game : null;
+  const mode = game ? GAMES[game][1] : MODES[b && b.mode] ? b.mode : 'logic';
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'x';
   const stop = limited(ip);
   if (stop) return send(429, { error: 'limit', text: stop });
@@ -70,9 +78,12 @@ module.exports = async (req, res) => {
       model: 'models/' + model,
       generationConfig: { responseModalities: ['AUDIO'], speechConfig },
       systemInstruction: { parts: [{ text: SYSTEM + '\n\n' + MODES[mode] + PLAY +
-        '\nนี่คือการคุยด้วยเสียงแบบสด พูดเป็นภาษาไทยเสมอ ตอบสั้น ๆ เป็นธรรมชาติ ทีละ 1–2 ประโยค แล้วรอฟังเด็ก ถ้าได้ยินไม่ชัด ให้ถามซ้ำอย่างใจดี เด็กอาจพูดช้า หยุดคิด หรือพูดไม่ชัด ให้รอและเดาความหมายอย่างใจดี เริ่มด้วยการทักทายสั้น ๆ แล้วถามว่าวันนี้อยากคุยหรือเล่นอะไร พร้อมเสนอไอเดียหนึ่งอย่างจากความถนัดของตัวเอง' }] },
+        (game ? '\n\nเกมที่กำลังเล่น: "' + GAMES[game][0] + '" ' + GAMES[game][2] + GAME_RULES : '') +
+        '\nนี่คือการคุยด้วยเสียงแบบสด พูดเป็นภาษาไทยเสมอ ตอบสั้น ๆ เป็นธรรมชาติ ทีละ 1–2 ประโยค แล้วรอฟังเด็ก ถ้าได้ยินไม่ชัด ให้ถามซ้ำอย่างใจดี เด็กอาจพูดช้า หยุดคิด หรือพูดไม่ชัด ให้รอและเดาความหมายอย่างใจดี' +
+        (game ? '' : ' เริ่มด้วยการทักทายสั้น ๆ แล้วถามว่าวันนี้อยากคุยหรือเล่นอะไร พร้อมเสนอไอเดียหนึ่งอย่างจากความถนัดของตัวเอง') }] },
       inputAudioTranscription: {},
       outputAudioTranscription: {},
+      ...(game ? { tools: TOOLS } : {}),
       // children pause to think: wait a little longer before deciding they have finished
       realtimeInputConfig: { automaticActivityDetection: { endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', silenceDurationMs: 900 } }
     };
