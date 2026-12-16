@@ -3713,6 +3713,114 @@ $('featDesign')&&($('featDesign').onclick=()=>{
  requestAnimationFrame(()=>$('create').scrollIntoView({behavior:'smooth',block:'start'}));
 });
 dzBuildUI();dzBadge();
+// ---- Talk to MIMO (AI): the child speaks or types, /api/mimo answers through Gemini, and the showroom MIMO says it ----
+// Nothing is kept: the last few turns live in this page only, and go when it closes.
+var CHAT=null;
+function chatCss(){
+ const s=document.createElement('style');s.textContent=`
+#chatFab{position:fixed;right:18px;bottom:18px;z-index:60;display:flex;align-items:center;gap:8px;padding:12px 18px 12px 14px;border:0;border-radius:999px;background:#6d4fd8;color:#fff;font:inherit;font-weight:700;font-size:15px;box-shadow:0 10px 28px rgba(80,50,180,.35);cursor:pointer}
+#chatFab:hover{background:#5d40c6}#chatFab .ai{font-size:11px;font-weight:700;background:rgba(255,255,255,.22);padding:2px 7px;border-radius:999px}
+#chatBox{position:fixed;right:18px;bottom:18px;z-index:61;width:min(380px,calc(100vw - 24px));height:min(560px,calc(100vh - 110px));display:flex;flex-direction:column;background:#fff;border-radius:22px;box-shadow:0 24px 60px rgba(30,20,70,.3);overflow:hidden;color:#1d1b33}
+#chatBox[hidden],#chatFab[hidden]{display:none}
+.ch-top{display:flex;align-items:center;gap:10px;padding:14px 14px 12px 18px;border-bottom:1px solid #eee9fb}
+.ch-top b{font-size:16px}.ch-top small{display:block;color:#6e6a86;font-size:12px}.ch-top button{margin-left:auto;border:0;background:#f2effc;border-radius:50%;width:34px;height:34px;font-size:18px;cursor:pointer;color:#4a3f80}
+.ch-log{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px;background:#faf9ff}
+.ch-m{max-width:84%;padding:9px 13px;border-radius:16px;line-height:1.5;font-size:15px;white-space:pre-wrap}
+.ch-m.mimo{align-self:flex-start;background:#fff;border:1px solid #e6e0fa;border-bottom-left-radius:5px}
+.ch-m.kid{align-self:flex-end;background:#6d4fd8;color:#fff;border-bottom-right-radius:5px}
+.ch-m.sys{align-self:center;background:none;color:#7a7592;font-size:13px;text-align:center;max-width:95%}
+.ch-m.wait{color:#8a84a6}
+.ch-ideas{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 8px;background:#faf9ff}
+.ch-ideas button{border:1px solid #ddd5f7;background:#fff;color:#4a3f80;border-radius:999px;padding:6px 11px;font:inherit;font-size:13px;cursor:pointer}
+.ch-bar{display:flex;gap:8px;align-items:center;padding:10px 12px;border-top:1px solid #eee9fb}
+.ch-bar input{flex:1;min-width:0;border:1px solid #ddd5f7;border-radius:999px;padding:11px 14px;font:inherit;font-size:15px;outline:none}
+.ch-bar input:focus{border-color:#6d4fd8}
+.ch-mic{flex:none;width:52px;height:52px;border-radius:50%;border:0;background:#ff7a59;color:#fff;font-size:22px;cursor:pointer;box-shadow:0 6px 16px rgba(255,122,89,.35)}
+.ch-mic.on{background:#e5484d;animation:chPulse 1s infinite}
+.ch-send{flex:none;border:0;background:#6d4fd8;color:#fff;border-radius:999px;padding:11px 14px;font:inherit;font-weight:700;cursor:pointer}
+.ch-send:disabled,.ch-mic:disabled{opacity:.45;cursor:default}
+.ch-note{padding:0 14px 10px;font-size:11.5px;color:#8a84a6;text-align:center}
+@keyframes chPulse{0%,100%{box-shadow:0 0 0 0 rgba(229,72,77,.5)}50%{box-shadow:0 0 0 12px rgba(229,72,77,0)}}
+@media (max-width:600px){#chatBox{right:8px;left:8px;bottom:8px;width:auto;height:min(62vh,520px)}#chatFab{right:12px;bottom:12px}}
+@media (prefers-reduced-motion:reduce){.ch-mic.on{animation:none}}`;document.head.appendChild(s);
+}
+function chatBuild(){
+ chatCss();
+ const fab=document.createElement('button');fab.id='chatFab';fab.type='button';
+ fab.innerHTML='<span aria-hidden="true">💬</span>คุยกับ MIMO <span class="ai">AI</span>';
+ const box=document.createElement('section');box.id='chatBox';box.hidden=true;box.setAttribute('aria-label','คุยกับ MIMO');
+ box.innerHTML=`<div class="ch-top"><div><b>คุยกับ MIMO</b><small>ตอบด้วย AI · ต้นแบบทดลอง</small></div><button type="button" id="chClose" aria-label="ปิด">×</button></div>
+<div class="ch-log" id="chLog" aria-live="polite"></div>
+<div class="ch-ideas" id="chIdeas"></div>
+<form class="ch-bar" id="chForm"><button type="button" class="ch-mic" id="chMic" aria-label="กดแล้วพูด">🎤</button><input id="chIn" maxlength="300" autocomplete="off" placeholder="กด 🎤 แล้วพูด หรือพิมพ์ก็ได้"><button class="ch-send" id="chSend">ส่ง</button></form>
+<div class="ch-note">MIMO ไม่เก็บสิ่งที่หนูพูด · ควรมีผู้ใหญ่อยู่ด้วยตอนคุย</div>`;
+ document.body.append(fab,box);
+ CHAT={hist:[],busy:false,rec:null,listening:false,log:$('chLog'),input:$('chIn')};
+ const ideas=['ทำไมท้องฟ้าเป็นสีฟ้า?','เล่านิทานสั้น ๆ ให้ฟังหน่อย','ไดโนเสาร์กินอะไร?','เล่นทายปริศนากัน'];
+ $('chIdeas').innerHTML=ideas.map(t=>`<button type="button">${t}</button>`).join('');
+ $('chIdeas').addEventListener('click',e=>{const b=e.target.closest('button');if(b)chatSend(b.textContent)});
+ fab.addEventListener('click',chatOpen);
+ $('chClose').addEventListener('click',chatClose);
+ $('chForm').addEventListener('submit',e=>{e.preventDefault();chatSend(CHAT.input.value)});
+ const SRx=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SRx){$('chMic').hidden=true;CHAT.input.placeholder='พิมพ์คุยกับ MIMO ได้เลย'}
+ else $('chMic').addEventListener('click',()=>chatMic(SRx));
+}
+function chatAdd(cls,text){const d=document.createElement('div');d.className='ch-m '+cls;d.textContent=text;CHAT.log.appendChild(d);CHAT.log.scrollTop=CHAT.log.scrollHeight;return d}
+function chatOpen(){
+ $('chatFab').hidden=true;$('chatBox').hidden=false;
+ const top=document.getElementById('showroom');if(top)top.scrollIntoView({behavior:'smooth',block:'start'});
+ if(!CHAT.log.children.length){const hi='สวัสดีจ้า MIMO เอง! อยากคุยเรื่องอะไรกันดี?';chatAdd('mimo',hi);chatSpeak(hi,null)}
+ if(!$('chMic').hidden)$('chMic').focus();else CHAT.input.focus();
+}
+function chatClose(){chatMicStop();stopVoice();$('chatBox').hidden=true;$('chatFab').hidden=false}
+function chatMicStop(){if(CHAT.rec){try{CHAT.rec.stop()}catch{}}}
+function chatMic(SRx){
+ if(CHAT.listening)return chatMicStop();
+ if(CHAT.busy)return;
+ stopVoice();
+ const r=new SRx();r.lang='th-TH';r.interimResults=true;r.maxAlternatives=1;r.continuous=false;
+ let said='';CHAT.rec=r;
+ r.onstart=()=>{CHAT.listening=true;$('chMic').classList.add('on');$('chMic').setAttribute('aria-label','กำลังฟัง กดอีกครั้งเพื่อหยุด');CHAT.input.value='';CHAT.input.placeholder='MIMO กำลังฟัง…'};
+ r.onresult=e=>{said=[...e.results].map(x=>x[0].transcript).join('');CHAT.input.value=said};
+ r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')chatAdd('sys','ยังเปิดไมค์ไม่ได้ ลองกดอนุญาตไมค์ในเบราว์เซอร์ หรือพิมพ์แทนก็ได้นะ');else if(e.error==='no-speech')chatAdd('sys','MIMO ไม่ได้ยินเลย ลองกด 🎤 แล้วพูดอีกครั้งนะ')};
+ r.onend=()=>{CHAT.listening=false;CHAT.rec=null;$('chMic').classList.remove('on');$('chMic').setAttribute('aria-label','กดแล้วพูด');CHAT.input.placeholder='กด 🎤 แล้วพูด หรือพิมพ์ก็ได้';if(said.trim())chatSend(said)};
+ try{r.start()}catch{chatAdd('sys','ไมค์ใช้ไม่ได้ตอนนี้ พิมพ์แทนก็ได้นะ')}
+}
+// MIMO says it: the Gemini voice when it came back, otherwise MIMO's own voice path (recorded clip or device voice)
+function chatSpeak(text,b64){
+ if(!voiceOn)return;
+ if(!b64)return showSay(text);
+ stopVoice();speechId++;quietGames();SL.mode='speaking';SL.sid=speechId;const my=speechId;
+ let url;try{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);url=URL.createObjectURL(new Blob([u],{type:'audio/wav'}))}catch{return showSay(text)}
+ const a=new Audio(url),ctx=audioCtx();let src=null;
+ try{a.preservesPitch=true;a.playbackRate=Math.max(0.7,Math.min(1.4,VS.speed/0.85))}catch{}
+ if(ctx&&ctx.state==='running'){try{fxGraph();setFX();src=ctx.createMediaElementSource(a);src.connect(FX.input)}catch{src=null}}
+ if(!src)a.volume=Math.max(0,Math.min(1,VS.volume));
+ let over=false;const fin=()=>{if(over)return;over=true;if(src){try{src.disconnect()}catch{}}URL.revokeObjectURL(url);if(clip&&clip.a===a)clip=null;if(SL.sid===my)SL.mode='idle'};
+ clip={a,fin,fx:!!src};a.onended=fin;a.onerror=()=>{fin();showSay(text)};
+ try{const p=a.play();if(p&&p.catch)p.catch(()=>{fin()})}catch{fin()}
+}
+async function chatSend(raw){
+ const msg=String(raw||'').trim().slice(0,300);
+ if(!msg||CHAT.busy)return;
+ chatMicStop();stopVoice();CHAT.input.value='';$('chIdeas').hidden=true;
+ chatAdd('kid',msg);const wait=chatAdd('mimo wait','MIMO กำลังคิด…');
+ CHAT.busy=true;$('chSend').disabled=true;$('chMic').disabled=true;
+ let text='',audio=null;
+ try{
+  const r=await fetch('/api/mimo',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:msg,history:CHAT.hist,voice:voiceOn})});
+  const j=await r.json().catch(()=>({}));
+  if(r.ok&&j.text){text=j.text;audio=j.audio||null;CHAT.hist.push({role:'kid',text:msg},{role:'mimo',text});CHAT.hist=CHAT.hist.slice(-8)}
+  else if(r.status===429&&j.text)text=j.text;
+  else if(j.error==='no_key'){wait.remove();chatAdd('sys','ยังไม่ได้เชื่อม AI: ผู้ดูแลเว็บต้องใส่คีย์ Gemini ใน Vercel ก่อน');return}
+  else{wait.remove();chatAdd('sys','ตอนนี้ MIMO ต่อ AI ไม่ได้ ลองใหม่อีกครั้งนะ');return}
+ }catch{wait.remove();chatAdd('sys','ตอนนี้ MIMO ต่อ AI ไม่ได้ ลองใหม่อีกครั้งนะ');return}
+ finally{CHAT.busy=false;$('chSend').disabled=false;$('chMic').disabled=false}
+ wait.classList.remove('wait');wait.textContent=text;CHAT.log.scrollTop=CHAT.log.scrollHeight;
+ chatSpeak(text,audio);
+}
+chatBuild();
 </script>
 </body>
 </html>
