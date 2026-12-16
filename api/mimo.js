@@ -13,7 +13,8 @@ const TEXT_MODELS = [process.env.GEMINI_MODEL || 'gemini-3.7-flash', 'gemini-fla
 const TTS_MODEL = process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-lite-tts';
 const TTS_VOICE = process.env.GEMINI_TTS_VOICE || 'Leda';
 const DAILY_CAP = +process.env.MIMO_DAILY_CAP || 1500;
-const PER_MIN = 8, PER_DAY = 80, MAX_IN = 300, MAX_TURNS = 8, MAX_OUT = 320;
+// per network address; visitors at an event may all share one Wi-Fi address
+const PER_MIN = 30, PER_DAY = 600, MAX_IN = 300, MAX_TURNS = 8, MAX_OUT = 320;
 
 const { SYSTEM, MODES, PLAY } = require('./_prompt.js');
 

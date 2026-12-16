@@ -17,6 +17,9 @@ const TOOLS = [{ functionDeclarations: [{
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 const VOICE = process.env.GEMINI_LIVE_VOICE || 'Leda';
 const DAILY_CAP = +process.env.MIMO_LIVE_DAILY_CAP || 300;
+// Per network address. At an event every visitor may share one Wi-Fi address, so these are generous;
+// the daily cap and the spending limit in Google AI Studio are the real brakes.
+const PER_MIN = +process.env.MIMO_LIVE_PER_MIN || 8, PER_DAY = +process.env.MIMO_LIVE_PER_IP_DAY || 200;
 const SESSION_MIN = 5; // the page hangs up after this many minutes; the token dies a little later
 
 // Preferred Live models, best first. Only ones the key can actually use are taken.
@@ -47,8 +50,8 @@ function limited(ip) {
   if (dayCount >= DAILY_CAP) return 'วันนี้ MIMO คุยสดครบโควตาแล้ว ลองพิมพ์คุยแทนได้นะ';
   const h = hits.get(ip) || { min: [], n: 0 };
   h.min = h.min.filter(t => now - t < 60000);
-  if (h.min.length >= 3) return 'เพิ่งวางสายไป รอแป๊บนึงแล้วค่อยโทรหา MIMO ใหม่นะ';
-  if (h.n >= 15) return 'วันนี้คุยสดกันเยอะแล้ว พรุ่งนี้มาคุยกันใหม่นะ';
+  if (h.min.length >= PER_MIN) return 'เพิ่งวางสายไป รอแป๊บนึงแล้วค่อยโทรหา MIMO ใหม่นะ';
+  if (h.n >= PER_DAY) return 'วันนี้คุยสดกันเยอะแล้ว พรุ่งนี้มาคุยกันใหม่นะ';
   h.min.push(now); h.n++; hits.set(ip, h); dayCount++;
   return null;
 }

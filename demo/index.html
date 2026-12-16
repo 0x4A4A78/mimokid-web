@@ -3815,11 +3815,11 @@ function chatBuild(){
  document.body.append(fab,box);
  CHAT={mode:'',hist:[],busy:false,rec:null,listening:false,log:$('chLog'),input:$('chIn')};
  $('chModes').innerHTML=Object.entries(CHAT_MODES).map(([k,M])=>`<button type="button" data-k="${k}" style="--c:${M.c}" aria-pressed="false">${M.n} <small>${M.s}</small></button>`).join('');
- $('chModes').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.k!==CHAT.mode&&!CHAT.busy){const was=!!LIVE;liveEnd();chatMicStop();chatMode(b.dataset.k,!was);if(was)liveStart()}});
+ $('chModes').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.k!==CHAT.mode&&!CHAT.busy){const was=chatLive();if(was)liveEnd();chatMicStop();chatMode(b.dataset.k,!was);if(was)liveStart()}});
  $('chIdeas').addEventListener('click',e=>{const b=e.target.closest('button');if(b)chatSend(b.textContent)});
  fab.addEventListener('click',chatOpen);
  $('chClose').addEventListener('click',chatClose);
- $('chLive').addEventListener('click',()=>LIVE?liveEnd():liveStart());
+ $('chLive').addEventListener('click',()=>{if(chatLive())return liveEnd();liveEnd();liveStart()});
  $('chForm').addEventListener('submit',e=>{e.preventDefault();chatSend(CHAT.input.value)});
  const SRx=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SRx){$('chMic').hidden=true;CHAT.input.placeholder='พิมพ์คุยกับ MIMO ได้เลย'}
@@ -3833,7 +3833,7 @@ function chatOpen(e,from){
  if(!CHAT.log.children.length||k!==CHAT.mode)chatMode(k,true);
  if(!$('chMic').hidden)$('chMic').focus();else CHAT.input.focus();
 }
-function chatClose(){liveEnd();chatMicStop();stopVoice();$('chatBox').hidden=true;$('chatFab').hidden=false}
+function chatClose(){if(chatLive())liveEnd();chatMicStop();stopVoice();$('chatBox').hidden=true;$('chatFab').hidden=false}
 function chatMicStop(){if(CHAT.rec){try{CHAT.rec.stop()}catch{}}}
 function chatMic(SRx){
  if(CHAT.listening)return chatMicStop();
@@ -3864,7 +3864,7 @@ function chatSpeak(text,b64){
 async function chatSend(raw){
  const msg=String(raw||'').trim().slice(0,300);
  if(!msg||CHAT.busy)return;
- if(LIVE){if(LIVE.ready)liveText(msg);CHAT.input.value='';return}
+ if(chatLive()){if(LIVE.ready)liveText(msg);CHAT.input.value='';return}
  chatMicStop();stopVoice();CHAT.input.value='';$('chIdeas').hidden=true;
  chatAdd('kid',msg);const wait=chatAdd('mimo wait','MIMO กำลังคิด…');
  CHAT.busy=true;$('chSend').disabled=true;$('chMic').disabled=true;
@@ -3893,7 +3893,7 @@ function gameSaid(said){
 function chatGameBits(){
  const h=document.querySelector('h2 + p');const head=[...document.querySelectorAll('h2')].find(x=>x.textContent==='ลองเล่นกับ MIMO');
  if(head&&head.nextElementSibling){const b=document.createElement('button');b.type='button';b.id='playTalk';b.innerHTML='📞 โทรคุยกับ MIMO ตัวนี้ <span class="ai">AI</span>';
-  b.addEventListener('click',()=>{const k=typeof current!=='undefined'&&CHAT_MODES[current]?current:'logic';chatOpen(null,k);if(!LIVE)liveStart()});head.nextElementSibling.after(b)}
+  b.addEventListener('click',()=>{const k=typeof current!=='undefined'&&CHAT_MODES[current]?current:'logic';chatOpen(null,k);if(!chatLive()){liveEnd();liveStart()}});head.nextElementSibling.after(b)}
  const SRx=window.SpeechRecognition||window.webkitSpeechRecognition,f=document.getElementById('f'),inp=document.getElementById('inp');
  if(!SRx||!f||!inp)return;
  const m=document.createElement('button');m.type='button';m.className='ch-gmic';m.textContent='🎤';m.setAttribute('aria-label','พูดคำตอบ');f.insertBefore(m,inp);
@@ -3912,6 +3912,7 @@ function chatGameBits(){
 // MIMO's reply plays through the same voice-style chain as the recorded clips, so the styles and the moving mouth work.
 // A call shows itself through a "view": the chat panel (free talk) or a panel inside the game, under the robot (games).
 var LIVE=null;
+const chatLive=()=>!!LIVE&&LIVE.v===chatView;
 const LIVE_WORKLET="class P extends AudioWorkletProcessor{constructor(){super();this.b=[];this.n=0}process(i){const c=i[0]&&i[0][0];if(c){this.b.push(new Float32Array(c));this.n+=c.length;if(this.n>=1600){const o=new Float32Array(this.n);let k=0;for(const x of this.b){o.set(x,k);k+=x.length}this.b=[];this.n=0;this.port.postMessage(o,[o.buffer])}}return true}}registerProcessor('mimo-mic',P)";
 document.addEventListener('click',e=>{if(e.target&&e.target.id==='chCut')liveCut()});
 function b64pcm(f32){const n=f32.length,u=new Uint8Array(n*2),v=new DataView(u.buffer);for(let i=0;i<n;i++){const x=Math.max(-1,Math.min(1,f32[i]));v.setInt16(i*2,x<0?x*32768:x*32767,true)}let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)}
@@ -3950,8 +3951,9 @@ function gameView(o){
  box.after(p);if(wrap)wrap.hidden=true;
  const q=s=>p.querySelector(s),mimoEl=q('.aip-mimo'),kidEl=q('.aip-kid'),cardsEl=q('.aip-cards');
  let fresh=true,emo=null;
- q('.aip-cut').onclick=liveCut;q('.aip-end').onclick=()=>liveEnd();
- q('.aip-old').onclick=()=>{liveEnd();o.old()};
+ const close=()=>{if(LIVE&&LIVE.v===view)liveEnd();else view.end();if(GAMEVIEW_LEFT===view)GAMEVIEW_LEFT=null};
+ q('.aip-cut').onclick=liveCut;q('.aip-end').onclick=close;
+ q('.aip-old').onclick=()=>{close();o.old()};
  q('.aip-type').onsubmit=e=>{e.preventDefault();const i=q('.aip-type input');const v=i.value.trim();i.value='';if(v)liveText(v)};
  if(getComputedStyle(box).position==='static')box.style.position='relative';
  const showEmo=e=>{if(!e)return;if(!emo){emo=document.createElement('div');emo.className='aip-emo';box.appendChild(emo)}emo.textContent=e;emo.classList.remove('pop');void emo.offsetWidth;emo.classList.add('pop')};
@@ -3959,8 +3961,8 @@ function gameView(o){
   if(k==='logic'){live.items=ch?ch.map(c=>({emoji:c.emoji,th:c.label})):[];live.picked=picked;live.tried=picked>=0?[picked]:[];live.suggest=-1}
   else st.face=ch?{kind:'opts',pic:'',items:ch.map((c,i)=>({e:c.emoji,b:i})),picked,tried:picked>=0?[picked]:[]}:null;
  };
- let shown=null;
- return {
+ let shown=null,done=false;
+ const view={
   sys:t=>{mimoEl.textContent=t},
   kid(t,isNew){if(isNew||kidEl.hidden){kidEl.textContent='';kidEl.hidden=false}kidEl.textContent+=t},
   mimo(t){if(fresh){mimoEl.textContent='';fresh=false}mimoEl.textContent+=t;const m=moodOf(mimoEl.textContent);if(m&&m!==this.lastMood){this.lastMood=m;feel(m)}},
@@ -3974,8 +3976,9 @@ function gameView(o){
   status(text,talk){q('.aip-st b').textContent=text;q('.aip-st').className='aip-st'+(talk?' talk':'');q('.aip-cut').hidden=!talk},
   level(v){q('.aip-lv i').style.width=Math.round(Math.min(1,v)*100)+'%'},
   tick(left){q('.aip-time').textContent=left>=0?clock5(left):''},
-  end(){screen(null,-1);st.mode='idle';if(emo)emo.remove();p.remove();if(wrap)wrap.hidden=false}
+  end(){if(done)return;done=true;screen(null,-1);st.mode='idle';if(st===HLive)HLive.mood=MOOD.happy;if(emo)emo.remove();p.remove();if(wrap)wrap.hidden=false}
  };
+ return view;
  // MIMO's feelings while it talks: the robot bounces when happy, Heart's mood light changes, an emoji pops by its head
  function feel(m){
   showEmo({happy:'😄',wow:'🤩',think:'🤔',sad:'🥺',laugh:'😆',calm:'😌'}[m]);
@@ -4087,7 +4090,7 @@ document.addEventListener('click',e=>{
  liveStart({game:g,mode:k,st,view});
 },true);
 // leaving a game (another tab, robot or page tab) hangs up its call
-document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('.gtabs .gt,#robots button,.tabs [role=tab]');if(t&&LIVE&&LIVE.v!==chatView)liveEnd()},true);
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('.gtabs .gt,#robots button,.tabs [role=tab]');if(t){if(LIVE&&LIVE.v!==chatView)liveEnd();if(GAMEVIEW_LEFT){GAMEVIEW_LEFT.end();GAMEVIEW_LEFT=null}}},true);
 chatBuild();chatGameBits();
 </script>
 </body>
