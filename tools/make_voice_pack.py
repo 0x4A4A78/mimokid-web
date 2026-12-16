@@ -9,6 +9,10 @@ so run it again whenever the dialogue changes.
   py tools/make_voice_pack.py --voice th-TH-NiwatNeural --out demo/voice/niwat   # the "MIMO เสียงผู้ชาย" pack
 
 Existing files are kept (use --force to remake them). Thai voices on edge-tts: th-TH-PremwadeeNeural, th-TH-NiwatNeural.
+
+Every run also rewrites demo/voice/manifest.json, the list of which clips each pack has. The page reads it to
+start with a voice that has every line (so the voice never changes in the middle of play) and to skip clips that are not there.
+After adding or deleting clips by hand, rebuild just the list:  py tools/make_voice_pack.py --manifest
 """
 import argparse
 import asyncio
@@ -37,6 +41,22 @@ def read_lines(page: Path) -> dict:
     return out
 
 
+def write_manifest(page: Path, lists: dict) -> None:
+    """voice/manifest.json: for each pack folder, one string per set with "1" where the clip file exists."""
+    root = page.parent / "voice"
+    packs = {}
+    for d in [root, *sorted(p for p in root.iterdir() if p.is_dir())]:
+        sets = {k: "".join("1" if (d / f"{k}{i:04d}.mp3").exists() else "0" for i in range(len(v))) for k, v in lists.items()}
+        if any("1" in b for b in sets.values()):
+            packs["" if d == root else d.name + "/"] = sets
+    f = root / "manifest.json"
+    f.write_text(json.dumps({"made_by": "tools/make_voice_pack.py", "packs": packs}, separators=(",", ":")) + "\n", encoding="utf-8")
+    total = sum(len(v) for v in lists.values())
+    for name, sets in packs.items():
+        print(f"  voice/{name or '(main)'}: {sum(b.count('1') for b in sets.values())}/{total} clips")
+    print("updated", f)
+
+
 async def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--page", default=str(ROOT / "demo" / "index.html"))
@@ -48,9 +68,13 @@ async def main() -> None:
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--tries", type=int, default=4, help="attempts per clip before giving up")
     ap.add_argument("--force", action="store_true", help="remake clips that already exist")
+    ap.add_argument("--manifest", action="store_true", help="only rewrite voice/manifest.json, make no clips")
     a = ap.parse_args()
 
     lists = read_lines(Path(a.page))
+    if a.manifest:
+        write_manifest(Path(a.page), lists)
+        return
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     todo = []
@@ -92,6 +116,7 @@ async def main() -> None:
         print("run the same command again to retry the failed ones:")
         for name, err in failed[:20]:
             print("  ", name, err)
+    write_manifest(Path(a.page), lists)
 
 
 if __name__ == "__main__":

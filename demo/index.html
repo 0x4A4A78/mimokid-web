@@ -1047,8 +1047,8 @@ let speechId=0;
 function pickVoice(){
  try{
   const th=speechSynthesis.getVoices().filter(x=>x.lang&&x.lang.toLowerCase().replace('_','-').startsWith('th'));
-  if(VS.device){const m=th.find(x=>x.name===VS.device);if(m)return m}
-  const score=v=>(/premium|enhanced|natural|neural/i.test(v.name)?4:0)+(/kanya|narisa|achara|premwadee|niwat/i.test(v.name)?2:0)+(/google/i.test(v.name)?1:0)+(v.localService?0:.5);
+  if(VS.device&&vsPack().dir===null){const m=th.find(x=>x.name===VS.device);if(m)return m}
+  const score=v=>(/premium|enhanced|natural|neural/i.test(v.name)?4:0)+(/kanya|narisa|achara|premwadee|niwat/i.test(v.name)?2:0)+(/google/i.test(v.name)?1:0)+(v.localService?0:.5)+voiceWant(v);
   return th.sort((a,b)=>score(b)-score(a))[0]||null;
  }catch{return null}
 }
@@ -1083,10 +1083,10 @@ const vClean=t=>t.replace(/[\u{1F300}-\u{1FAFF}☀-➿️]/gu,'').replace(/\s+/g
 let clip=null;window.__voice={played:0,miss:[],failed:0};
 // ---- voice settings v2: who speaks (a recorded voice pack, or this device's own Thai voice), a voice style, speed and volume ----
 // A pack is a folder of the same numbered clips: voice/ is the main voice, voice/niwat/ an optional second voice (make it with tools/make_voice_pack.py).
-// A sentence that has no clip in the chosen pack falls back to the device's Thai voice, as before.
+// A sentence that has no clip in the chosen pack falls back to the device's Thai voice (one of the pack's gender if the device has one).
 const VOICE_PACKS=[
- {id:'main',name:'MIMO เสียงหลัก',sub:'เสียงพากย์ที่ทีมอัดไว้',dir:'',icon:'👧'},
- {id:'boy',name:'MIMO เสียงผู้ชาย',sub:'เสียงพากย์ชุดที่ 2',dir:'niwat/',icon:'👦'},
+ {id:'main',name:'MIMO เสียงผู้หญิง',sub:'เสียงพากย์หลักที่ทีมอัดไว้',dir:'',icon:'👧',gender:'f'},
+ {id:'boy',name:'MIMO เสียงผู้ชาย',sub:'เสียงพากย์ชุดที่ 2',dir:'niwat/',icon:'👦',gender:'m'},
  {id:'device',name:'เสียงของเครื่องนี้',sub:'อ่านด้วยเสียงไทยที่มีในเครื่อง',dir:null,icon:'📱'}
 ];
 // tts: [pitch, rate] for the device voice; plain: playback rate used when Web Audio effects are not available (file://)
@@ -1097,24 +1097,53 @@ const VOICE_STYLES=[
  {id:'deep',name:'เสียงทุ้ม',icon:'🐻',pitch:0.8,shelf:['lowshelf',260,5],tts:[0.55,0.94],plain:0.86},
  {id:'space',name:'ก้องอวกาศ',icon:'🚀',echo:true,tts:[1.15,1]}
 ];
-const VS={pack:'main',style:'normal',speed:0.85,volume:1,device:''};
+// packChosen: the visitor picked the pack themselves (otherwise MIMO uses autoPack())
+const VS={pack:'main',packChosen:false,style:'normal',speed:0.85,volume:1,device:''};
 try{const old=localStorage.getItem('mimoVoiceSpeed');if(old!==null)VS.speed=[0.7,0.8,0.9,1][+old]||0.85}catch{}
 try{Object.assign(VS,JSON.parse(localStorage.getItem('mimoVoice2')||'{}'))}catch{}
 window.__mimoRate=VS.speed;
 function saveVS(){window.__mimoRate=VS.speed;try{localStorage.setItem('mimoVoice2',JSON.stringify(VS))}catch{}if(FX)setFX()}
-const vsPack=()=>VOICE_PACKS.find(p=>p.id===VS.pack)||VOICE_PACKS[0];
 const vsStyle=()=>VOICE_STYLES.find(s=>s.id===VS.style)||VOICE_STYLES[0];
-// which clip folders sit next to this page (null = not known yet, still worth a try)
+// Which clips each pack really has: voice/manifest.json (written by tools/make_voice_pack.py) lists them exactly.
+// Without it (an older copy of the site, or the page opened from file://) the page probes the first clip of each set, as before.
+const VOICE_COUNT={l:VOICE_LINES.length,v:VOICE2_LINES.length,s:VOICE3_LINES.length};
+let VMAN=null,onVoiceProbe=()=>{};
 const packHave={};
-let onVoiceProbe=()=>{};
 function probePack(dir,set){
  const key=dir+'|'+set;if(key in packHave)return packHave[key];packHave[key]=null;
- const got=v=>{packHave[key]=v;if(!v&&set==='l'&&vsPack().dir===dir&&dir!==''){VS.pack='main'}onVoiceProbe()};
+ const got=v=>{packHave[key]=v;onVoiceProbe()};
  try{const a=new Audio();a.preload='metadata';a.onloadedmetadata=()=>got(true);a.onerror=()=>got(false);a.src=`voice/${dir}${set}0000.mp3`}catch{packHave[key]=false}
  return null;
 }
-VOICE_PACKS.forEach(p=>{if(p.dir!==null)['l','v','s'].forEach(s=>probePack(p.dir,s))});
-const clipOK=k=>{const p=vsPack();return p.dir!==null&&probePack(p.dir,k[0])!==false};
+const probeAll=()=>VOICE_PACKS.forEach(p=>{if(p.dir!==null)['l','v','s'].forEach(s=>probePack(p.dir,s))});
+const voiceListP=location.protocol==='file:'?(probeAll(),Promise.resolve()):
+ fetch('voice/manifest.json',{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject()).then(m=>{if(!m||!m.packs)throw 0;VMAN=m;onVoiceProbe()}).catch(()=>{probeAll()});
+// MIMO waits (at most 1.5 s) for the list before the first sentence, so one speech never starts in one voice and ends in another
+const voiceReady=()=>Promise.race([voiceListP,new Promise(r=>setTimeout(r,1500))]);
+function hasClip(dir,k){
+ if(dir===null||dir===undefined)return false;
+ if(VMAN){const b=(VMAN.packs[dir]||{})[k[0]]||'';return b[+k.slice(1)]==='1'}
+ return probePack(dir,k[0])!==false;
+}
+// share of MIMO's lines a pack has recorded: 1 = every line, 0 = none, null = not known (no manifest)
+function packCoverage(p){
+ if(p.dir===null)return 1;
+ if(VMAN){const s=VMAN.packs[p.dir];if(!s)return 0;let n=0,t=0;for(const k in VOICE_COUNT){const b=s[k]||'';t+=VOICE_COUNT[k];for(let i=0;i<VOICE_COUNT[k];i++)if(b[i]==='1')n++}return t?n/t:0}
+ return packHave[p.dir+'|l']===false?0:null;
+}
+// Left to itself, MIMO speaks with a recorded voice that has every line, so the voice never changes in the middle of play.
+// The main (female) pack is first in the list: it takes over again by itself once all of its clips exist.
+function autoPack(){
+ const rec=VOICE_PACKS.filter(p=>p.dir!==null).map(p=>[p,packCoverage(p)]);
+ const pick=rec.find(r=>r[1]===1)||rec.find(r=>r[1]===null)||rec.filter(r=>r[1]>0).sort((a,b)=>b[1]-a[1])[0];
+ return pick?pick[0]:VOICE_PACKS.find(p=>p.dir===null);
+}
+const vsPack=()=>{const q=VOICE_PACKS.find(p=>p.id===VS.pack);return VS.packChosen&&q&&packCoverage(q)!==0?q:autoPack()};
+const clipOK=k=>hasClip(vsPack().dir,k);
+// Device voice for a line the pack has not recorded: pickVoice prefers one of the pack's gender.
+const isFemaleVoice=v=>/premwadee|achara|kanya|narisa|female|หญิง/i.test(v.name);
+const isMaleVoice=v=>/niwat|pattara|\bmale\b|ชาย/i.test(v.name);
+const voiceWant=v=>{const g=vsPack().gender;return g==='f'?(isFemaleVoice(v)?8:isMaleVoice(v)?-8:0):g==='m'?(isMaleVoice(v)?8:isFemaleVoice(v)?-8:0):0};
 // Voice styles run through Web Audio (pitch shift, robot, echo), and a level meter moves MIMO's mouth with the real sound.
 // Opened straight from a file (file://) the browser does not allow this, so styles fall back to a simple speed/pitch change there.
 let AC=null,FX=null,lastFx=0;
@@ -1227,7 +1256,7 @@ function speak(text,st=live){
    else if(!window.__voice.miss.includes(t))window.__voice.miss.push(t);
    tts(t,()=>setTimeout(nextS,140));
   };
-  nextS();
+  voiceReady().then(nextS);
  });
 }
 function say(text){$('mimoText').textContent=text;return speak(text);}
@@ -3016,12 +3045,15 @@ function makeThumbs(){
 // ---- voice settings dialog + the quick voice chips in the showroom ----
 function voiceUI(){
  if(!$('voiceDlg'))return;
- $('vdPacks').innerHTML=VOICE_PACKS.map(p=>{const have=p.dir===null?true:packHave[p.dir+'|l'];const off=have===false;
-  return `<button type="button" class="vd-opt${VS.pack===p.id?' on':''}" data-pack="${p.id}" ${off?'disabled':''} aria-pressed="${VS.pack===p.id}"><span class="vd-ic">${p.icon}</span><b>${p.name}</b><small>${off?'ยังไม่มีไฟล์เสียงชุดนี้':p.sub}</small></button>`}).join('');
+ const cur=vsPack();
+ $('vdPacks').innerHTML=VOICE_PACKS.map(p=>{const cov=packCoverage(p),off=cov===0,on=cur.id===p.id;
+  // a pack that is not fully recorded says so: its missing lines are read by the device's own voice
+  const sub=off?'ยังไม่มีไฟล์เสียงชุดนี้':cov!==null&&cov<1?`อัดเสียงไว้ ${Math.floor(cov*100)}% ประโยคที่เหลือใช้เสียงของเครื่อง`:p.sub;
+  return `<button type="button" class="vd-opt${on?' on':''}" data-pack="${p.id}" ${off?'disabled':''} aria-pressed="${on}"><span class="vd-ic">${p.icon}</span><b>${p.name}</b><small>${sub}</small></button>`}).join('');
  const chips=s=>`<button type="button" class="${s.cls}${VS.style===s.id?' on':''}" data-style="${s.id}" aria-pressed="${VS.style===s.id}"><span aria-hidden="true">${s.icon}</span>${s.name}</button>`;
  $('vdStyles').innerHTML=VOICE_STYLES.map(s=>chips({...s,cls:'vd-chip'})).join('');
  if($('srVoices'))$('srVoices').innerHTML=VOICE_STYLES.map(s=>chips({...s,cls:'vchip'})).join('');
- const dw=$('vdDevWrap');dw.hidden=VS.pack!=='device';
+ const dw=$('vdDevWrap');dw.hidden=cur.id!=='device';
  if(!dw.hidden){const sel=$('vdDevice');let vs=[];try{vs=speechSynthesis.getVoices().filter(v=>/^th/i.test(v.lang||''))}catch{}
   sel.textContent='';const opt=(val,txt)=>{const o=document.createElement('option');o.value=val;o.textContent=txt;o.selected=VS.device===val;sel.appendChild(o)};
   if(vs.length){opt('','เลือกให้อัตโนมัติ');vs.forEach(v=>opt(v.name,v.name))}else opt('','เครื่องนี้ไม่มีเสียงภาษาไทย')}
@@ -3034,7 +3066,7 @@ onVoiceProbe=voiceUI;
 function previewVoice(short){showSay(short?'สวัสดีจ้า! MIMO เปลี่ยนเสียงได้หลายแบบนะ':SHOW_PREVIEW)}
 document.addEventListener('click',e=>{
  const s=e.target.closest('[data-style]');if(s){VS.style=s.dataset.style;saveVS();voiceUI();previewVoice(true);return}
- const p=e.target.closest('[data-pack]');if(p&&!p.disabled){VS.pack=p.dataset.pack;saveVS();voiceUI();previewVoice(true)}
+ const p=e.target.closest('[data-pack]');if(p&&!p.disabled){VS.pack=p.dataset.pack;VS.packChosen=true;saveVS();voiceUI();previewVoice(true)}
 });
 $('vdSpeed').addEventListener('input',e=>{VS.speed=+e.target.value;saveVS();voiceUI()});
 $('vdVol').addEventListener('input',e=>{VS.volume=+e.target.value;saveVS();voiceUI()});
