@@ -3965,7 +3965,7 @@ function gameView(o){
  const view={
   sys:t=>{mimoEl.textContent=t},
   kid(t,isNew){if(isNew||kidEl.hidden){kidEl.textContent='';kidEl.hidden=false}kidEl.textContent+=t},
-  mimo(t){if(fresh){mimoEl.textContent='';fresh=false}mimoEl.textContent+=t;const m=moodOf(mimoEl.textContent);if(m&&m!==this.lastMood){this.lastMood=m;feel(m)}},
+  mimo(t){if(fresh){mimoEl.textContent='';fresh=false}mimoEl.textContent+=t;const m=moodOf(mimoEl.textContent);if(m&&m!==this.lastMood&&!(m==='think'&&this.lastMood)){this.lastMood=m;feel(m)}},
   turnEnd(){fresh=true;this.lastMood=null},
   cut(){mimoEl.textContent+=' …';fresh=true},
   cards(ch,pick){shown=ch;cardsEl.innerHTML='';screen(ch,-1);
@@ -3981,19 +3981,21 @@ function gameView(o){
  return view;
  // MIMO's feelings while it talks: the robot bounces when happy, Heart's mood light changes, an emoji pops by its head
  function feel(m){
-  showEmo({happy:'😄',wow:'🤩',think:'🤔',sad:'🥺',laugh:'😆',calm:'😌'}[m]);
+  showEmo({happy:'😄',wow:'🤩',surprise:'😲',think:'🤔',sad:'🥺',laugh:'😆',calm:'😌'}[m]);
   if(m==='happy'||m==='wow'||m==='laugh')st.cheer=(st.cheer||0)+1;
-  if(st===HLive)HLive.mood={happy:MOOD.happy,wow:MOOD.proud,laugh:MOOD.happy,think:MOOD.calm,sad:MOOD.sad,calm:MOOD.calm}[m]||HLive.mood;
+  if(st===HLive)HLive.mood={happy:MOOD.happy,wow:MOOD.proud,surprise:MOOD.scared,laugh:MOOD.happy,think:MOOD.calm,sad:MOOD.sad,calm:MOOD.calm}[m]||HLive.mood;
  }
 }
+// the feeling in what MIMO just said; a question only shows 🤔 when nothing stronger was said in the turn
 function moodOf(t){
- const s=t.slice(-80);
+ const s=t.slice(-120);
  if(/ฮ่า|555|ตลก|ขำ/.test(s))return 'laugh';
- if(/ว้าว|สุดยอด|เยี่ยม|เก่งมาก|ถูกต้อง|เจ๋ง/.test(s))return 'wow';
- if(/เศร้า|เสียใจ|น่าสงสาร|ร้องไห้|เสียดาย/.test(s))return 'sad';
- if(/ใจเย็น|หายใจ|ช้า ๆ|สบายใจ/.test(s))return 'calm';
- if(/ดีใจ|สนุก|ชอบ|น่ารัก|ขอบคุณ/.test(s))return 'happy';
- if(/ไหม|อะไร|ยังไง|อย่างไร|ทำไม|ตัวไหน|อันไหน|\?|คิดว่า/.test(s))return 'think';
+ if(/ว้าว|สุดยอด|เยี่ยม|เก่งมาก|ถูกต้อง|เจ๋ง|เก่งจัง/.test(s))return 'wow';
+ if(/ตกใจ|โอ้โห|จริงเหรอ|ไม่น่าเชื่อ/.test(s))return 'surprise';
+ if(/เศร้า|เสียใจ|สงสาร|ร้องไห้|เสียดาย|โอ๋|เจ็บ|เหงา/.test(s))return 'sad';
+ if(/ใจเย็น|หายใจ|ช้า ๆ|ช้าๆ|สบายใจ|ผ่อนคลาย/.test(s))return 'calm';
+ if(/ดีใจ|สนุก|ชอบ|น่ารัก|ขอบคุณ|ใจดี/.test(s))return 'happy';
+ if(/ไหม|อะไร|ยังไง|อย่างไร|ทำไม|ตัวไหน|อันไหน|\?|คิดว่า/.test(s.slice(-40)))return 'think';
  return null;
 }
 
